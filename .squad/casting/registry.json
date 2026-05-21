@@ -1,0 +1,39 @@
+﻿{
+  "agents": {
+    "zeus": {
+      "created_at": "2026-05-19T09:56:35Z",
+      "persistent_name": "Zeus",
+      "universe": "Greek Mythology",
+      "legacy_named": false,
+      "status": "active"
+    },
+    "athena": {
+      "created_at": "2026-05-19T09:56:35Z",
+      "persistent_name": "Athena",
+      "universe": "Greek Mythology",
+      "legacy_named": false,
+      "status": "active"
+    },
+    "apollo": {
+      "created_at": "2026-05-19T09:56:35Z",
+      "persistent_name": "Apollo",
+      "universe": "Greek Mythology",
+      "legacy_named": false,
+      "status": "active"
+    },
+    "hephaestus": {
+      "created_at": "2026-05-19T09:56:35Z",
+      "persistent_name": "Hephaestus",
+      "universe": "Greek Mythology",
+      "legacy_named": false,
+      "status": "active"
+    },
+    "artemis": {
+      "created_at": "2026-05-19T09:56:35Z",
+      "persistent_name": "Artemis",
+      "universe": "Greek Mythology",
+      "legacy_named": false,
+      "status": "active"
+    }
+  }
+}

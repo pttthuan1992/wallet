@@ -1,3 +1,4 @@
+from decimal import Decimal
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from models.user_models import User, UserInfo
@@ -95,11 +96,14 @@ async def transfer_funds(session: AsyncSession, transfer: TransferRequest) -> Tr
     if from_wallet.id == to_wallet.id:
         raise HTTPException(status_code=400, detail="Cannot transfer to the same wallet")
 
-    if float(from_wallet.balance) < transfer.amount:
+    from_balance = from_wallet.balance or Decimal("0.00")
+    to_balance = to_wallet.balance or Decimal("0.00")
+
+    if from_balance < transfer.amount:
         raise HTTPException(status_code=400, detail="Insufficient balance")
 
-    from_wallet.balance = float(from_wallet.balance) - transfer.amount
-    to_wallet.balance = float(to_wallet.balance) + transfer.amount
+    from_wallet.balance = from_balance - transfer.amount
+    to_wallet.balance = to_balance + transfer.amount
 
     await session.commit()
     await session.refresh(from_wallet)
