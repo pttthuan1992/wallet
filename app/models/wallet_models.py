@@ -1,7 +1,8 @@
 from decimal import Decimal
 
-from pydantic import BaseModel
-from sqlalchemy import Column, Integer, Numeric, ForeignKey
+from pydantic import BaseModel, Field
+from sqlalchemy import Column, ForeignKey, Integer, Numeric
+
 from models.user_models import Base
 
 
@@ -10,7 +11,7 @@ class Wallet(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey('users.id'), nullable=False, index=True)
-    balance = Column(Numeric(12, 2), nullable=False, default=Decimal("0.00"))
+    balance = Column(Numeric(15, 2), nullable=False, default=Decimal("0.00"))
 
     class Config:
         orm_mode = True
@@ -18,13 +19,13 @@ class Wallet(Base):
 
 class WalletCreate(BaseModel):
     user_id: int
-    balance: Decimal = Decimal("0.00")
+    balance: Decimal =  Field(..., max_digits=15, decimal_places=2, ge=0)
 
 
 class WalletInfo(BaseModel):
     id: int
     user_id: int
-    balance: Decimal
+    balance: Decimal = Field(..., max_digits=15, decimal_places=2, ge=0)    
 
     class Config:
         orm_mode = True
@@ -33,7 +34,7 @@ class WalletInfo(BaseModel):
 class TransferRequest(BaseModel):
     from_wallet_id: int
     to_wallet_id: int
-    amount: Decimal
+    amount: Decimal = Field(..., max_digits=15, decimal_places=2, ge=0)
 
 
 class TransferResult(BaseModel):

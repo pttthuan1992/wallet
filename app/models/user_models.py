@@ -1,7 +1,8 @@
 from pydantic import BaseModel
+from sqlalchemy import Column, Identity, Integer, String, select, text
 from sqlalchemy.orm import declarative_base
-from sqlalchemy import select, text, Column, Integer, String, Identity
-from sqlmodel import SQLModel  
+from sqlmodel import SQLModel
+
 Base = declarative_base()
 class User(Base):
     __tablename__ = 'users'
