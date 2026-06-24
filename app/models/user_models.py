@@ -18,3 +18,10 @@ class UserInfo(BaseModel):
 
     class Config:
         orm_mode = True
+
+class UserRequest(BaseModel):
+    id: int
+    name: str
+
+class CreateUserRequest(BaseModel):
+    name: str

@@ -1,5 +1,5 @@
 from decimal import Decimal
-from venv import logger
+import logging
 
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -7,8 +7,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.wallet_models import TransferRequest, TransferResult, Wallet
 from repository.database import async_session
-from services.rabbitmq_producer import get_producer
+from messaging.rabbitmq_producer import get_producer
 
+logger = logging.getLogger(__name__)
 
 async def transfer_funds_service(
     from_wallet_id: int, to_wallet_id: int, amount: Decimal,

@@ -6,5 +6,5 @@ SQLAlchemy
 pandas
 sqlmodel
 asyncpg
-pika
+aio-pika
 isort

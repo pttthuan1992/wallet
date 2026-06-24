@@ -3,17 +3,14 @@ from typing import List
 from fastapi import APIRouter, Body, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.user_models import UserInfo
+from models.user_models import CreateUserRequest, UserInfo, UserRequest
 from repository.database import get_db
 from services.user_service import (
-    create_user_service,
-    delete_users_service,
     get_user_service,
     get_users_service,
     publish_create_user,
     publish_delete_users,
     publish_update_user,
-    update_user_service,
 )
 
 router = APIRouter(tags=["users"])
@@ -31,17 +28,17 @@ async def read_user(user_id: int, db: AsyncSession = Depends(get_db)):
         raise HTTPException(status_code=404, detail="User not found")
     return user
 
-@router.post("/users")
-async def create_user_endpoint(user: UserInfo):
+@router.post("/user", status_code=status.HTTP_201_CREATED)
+async def create_user_endpoint(user: CreateUserRequest):
     await publish_create_user(username=user.name)
-    return {"message": f"User creation event published for id {user.id}"}
+    return {"message": f"User '{user.name}' created successfully!"}
 
-@router.put("/users", status_code=status.HTTP_202_ACCEPTED)
-async def update_user(user: UserInfo):
+@router.put("/user", status_code=status.HTTP_200_OK)
+async def update_user(user: UserRequest):
     await publish_update_user(user)
-    return {"message": f"User update event published for id {user.id}"}
+    return {"message": f"User '{user.name}' updated successfully!"}
  
  
-@router.delete("/users", status_code=status.HTTP_202_ACCEPTED)
+@router.delete("/users", status_code=status.HTTP_200_OK)
 async def delete_users_api(user_ids: List[int] = Body(...)):
     await publish_delete_users(user_ids)

@@ -8,7 +8,7 @@ from decimal import Decimal
 
 from models.user_models import User
 from models.wallet_models import Wallet, WalletCreate, WalletInfo
-from services.rabbitmq_producer import get_producer
+from messaging.rabbitmq_producer import get_producer
 from repository.database import async_session
 
 logger = logging.getLogger(__name__)

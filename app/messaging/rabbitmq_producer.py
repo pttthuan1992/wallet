@@ -1,9 +1,8 @@
 import json
 import logging
-from contextlib import contextmanager
 from typing import Any, Dict, Optional
 
-import pika
+import aio_pika
 
 logger = logging.getLogger(__name__)
 
@@ -40,46 +39,38 @@ class RabbitMQProducer:
         self.connection = None
         self.channel = None
 
-    def connect(self) -> None:
+    async def connect(self) -> None:
         """Establish connection to RabbitMQ server."""
         try:
-            credentials = pika.PlainCredentials(self.username, self.password)
-            parameters = pika.ConnectionParameters(
+            self.connection = await aio_pika.connect_robust(
                 host=self.host,
                 port=self.port,
-                virtual_host=self.virtual_host,
-                credentials=credentials,
-                connection_attempts=3,
-                retry_delay=2,
+                login=self.username,
+                password=self.password,
+                virtualhost=self.virtual_host,
             )
-            self.connection = pika.BlockingConnection(parameters)
-            self.channel = self.connection.channel()
+            self.channel = await self.connection.channel()
             logger.info(f"Connected to RabbitMQ at {self.host}:{self.port}")
         except Exception as e:
             logger.error(f"Failed to connect to RabbitMQ: {e}")
             raise
 
-    def disconnect(self) -> None:
+    async def disconnect(self) -> None:
         """Close RabbitMQ connection."""
         try:
             if self.connection and not self.connection.is_closed:
-                self.connection.close()
+                await self.connection.close()
                 logger.info("Disconnected from RabbitMQ")
         except Exception as e:
             logger.error(f"Error closing RabbitMQ connection: {e}")
 
-    @contextmanager
-    def get_channel(self):
-        """Context manager to ensure proper channel handling."""
+    async def _ensure_channel(self) -> aio_pika.abc.AbstractChannel:
+        """Ensure an open connection/channel is available and return the channel."""
         if self.connection is None or self.connection.is_closed:
-            self.connect()
-        try:
-            yield self.channel
-        except Exception as e:
-            logger.error(f"Channel error: {e}")
-            raise
+            await self.connect()
+        return self.channel
 
-    def declare_queue(self, queue_name: str, durable: bool = True) -> None:
+    async def declare_queue(self, queue_name: str, durable: bool = True) -> None:
         """
         Declare a queue for publishing messages.
 
@@ -88,14 +79,14 @@ class RabbitMQProducer:
             durable: If True, queue survives broker restarts
         """
         try:
-            with self.get_channel() as channel:
-                channel.queue_declare(queue=queue_name, durable=durable)
-                logger.info(f"Declared queue: {queue_name}")
+            channel = await self._ensure_channel()
+            await channel.declare_queue(queue_name, durable=durable)
+            logger.info(f"Declared queue: {queue_name}")
         except Exception as e:
             logger.error(f"Failed to declare queue {queue_name}: {e}")
             raise
 
-    def publish_message(
+    async def publish_message(
         self,
         queue_name: str,
         message: Dict[str, Any],
@@ -114,23 +105,22 @@ class RabbitMQProducer:
         """
         routing_key = routing_key or queue_name
         try:
-            with self.get_channel() as channel:
-                channel.basic_publish(
-                    exchange="",
-                    routing_key=routing_key,
-                    body=json.dumps(message),
-                    properties=pika.BasicProperties(
-                        delivery_mode=pika.spec.PERSISTENT_DELIVERY_MODE,
-                        content_type="application/json",
-                    ),
-                )
-                logger.info(f"Published message to {queue_name}: {message}")
-                return True
+            channel = await self._ensure_channel()
+            await channel.default_exchange.publish(
+                aio_pika.Message(
+                    body=json.dumps(message).encode(),
+                    delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
+                    content_type="application/json",
+                ),
+                routing_key=routing_key,
+            )
+            logger.info(f"Published message to {queue_name}: {message}")
+            return True
         except Exception as e:
             logger.error(f"Failed to publish message to {queue_name}: {e}")
             return False
 
-    def publish_user_event(self, event_type: str, user_id: int, user_data: Dict[str, Any]) -> bool:
+    async def publish_user_event(self, event_type: str, user_id: int, user_data: Dict[str, Any]) -> bool:
         """
         Publish a user-related event.
 
@@ -147,9 +137,9 @@ class RabbitMQProducer:
             "user_id": user_id,
             "data": user_data,
         }
-        return self.publish_message("user_events", message)
+        return await self.publish_message("user_events", message)
 
-    def publish_wallet_event(
+    async def publish_wallet_event(
         self, event_type: str, wallet_id: int, wallet_data: Dict[str, Any]
     ) -> bool:
         """
@@ -168,9 +158,9 @@ class RabbitMQProducer:
             "wallet_id": wallet_id,
             "data": wallet_data,
         }
-        return self.publish_message("wallet_events", message)
+        return await self.publish_message("wallet_events", message)
 
-    def publish_transfer_event(
+    async def publish_transfer_event(
         self,
         transfer_id: int,
         from_wallet_id: int,
@@ -198,14 +188,14 @@ class RabbitMQProducer:
             "amount": amount,
             "status": status,
         }
-        return self.publish_message("transfer_events", message)
+        return await self.publish_message("transfer_events", message)
 
 
 # Global producer instance
 _producer: Optional[RabbitMQProducer] = None
 
 
-def get_producer(
+async def get_producer(
     host: str = "localhost",
     port: int = 5672,
     username: str = "guest",
@@ -230,13 +220,13 @@ def get_producer(
         _producer = RabbitMQProducer(
             host=host, port=port, username=username, password=password, virtual_host=virtual_host
         )
-        _producer.connect()
+        await _producer.connect()
     return _producer
 
 
-def close_producer() -> None:
+async def close_producer() -> None:
     """Close the global producer connection."""
     global _producer
     if _producer is not None:
-        _producer.disconnect()
+        await _producer.disconnect()
         _producer = None
