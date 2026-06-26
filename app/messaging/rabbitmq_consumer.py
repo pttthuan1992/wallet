@@ -17,9 +17,8 @@ from services.transfer_service import transfer_funds_service
 from services.user_service import (create_user_service,
                                     delete_user_service,
                                     update_user_service)
-from services.wallet_service import (create_wallet_from_event,
-                                     delete_wallet_from_event,
-                                     update_wallet_from_event)
+from services.wallet_service import create_wallet_service, delete_wallets_service, update_wallet_service
+
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -69,17 +68,17 @@ class WalletEventHandler(MessageHandler):
             logger.info(f"Processing wallet event: {event_type} for wallet {wallet_id}")
 
             if event_type == "created":
-                await create_wallet_from_event(
+                await create_wallet_service(
                     wallet_id=wallet_id,
                     user_id=data.get("user_id"),
                     balance=data.get("balance"),
                 )
             elif event_type == "updated":
-                await update_wallet_from_event(
+                await update_wallet_service(
                     wallet_id=wallet_id, balance=data.get("balance")
                 )
             elif event_type == "deleted":
-                await delete_wallet_from_event(wallet_id=wallet_id)
+                await delete_wallets_service(wallet_id=wallet_id)
             return True
         except Exception as e:
             logger.error(f"Error processing wallet event: {e}")

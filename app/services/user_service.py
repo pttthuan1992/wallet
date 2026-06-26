@@ -24,10 +24,11 @@ async def get_user_service(session: AsyncSession, user_id: int) -> Optional[User
 async def create_user_service(username: str) -> None:
     async with async_session() as session:
         existing_user = await session.execute(select(User).where(User.name == username))
+        print(f"username =================== {username}")
+        print(f"existing_user =================== {existing_user}")
         existing_user = existing_user.scalars().first()
         if existing_user:
-            logger.info(f"User {username} already exists!")
-            return
+            raise HTTPException(status_code=409, detail=f"User {username} already exists!")
        
         user = User(name=username)
         # print(f"create_user_service: {user}")

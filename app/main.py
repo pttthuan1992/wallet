@@ -1,6 +1,5 @@
 import asyncio
 import logging
-import threading
 
 from fastapi import FastAPI
 
@@ -14,19 +13,22 @@ logger = logging.getLogger("uvicorn.error")
 
 app = FastAPI()
 
-def start_consumer():
-     loop = asyncio.new_event_loop()
-     asyncio.set_event_loop(loop)
-     consumer = RabbitMQConsumer()
-     consumer.register_handler("user_events", UserEventHandler())
-     consumer.register_handler("wallet_events", WalletEventHandler())
-     consumer.register_handler("transfer_events", TransferEventHandler())
-     consumer.start_consuming(["user_events", "wallet_events", "transfer_events"])
+consumer: RabbitMQConsumer | None = None
+consumer_task: asyncio.Task | None = None
 
-# Startup and shutdown events for RabbitMQ
+
+async def run_consumer():
+    global consumer
+    consumer = RabbitMQConsumer()
+    consumer.register_handler("user_events", UserEventHandler())
+    consumer.register_handler("wallet_events", WalletEventHandler())
+    consumer.register_handler("transfer_events", TransferEventHandler())
+    await consumer.start_consuming(["user_events", "wallet_events", "transfer_events"])
+
 @app.on_event("startup")
 async def startup_event():
     """Initialize RabbitMQ producer on app startup."""
+    global consumer_task
     try:
         producer = await get_producer()
         # Declare queues
@@ -34,9 +36,8 @@ async def startup_event():
         await producer.declare_queue("wallet_events")
         await producer.declare_queue("transfer_events")
         logger.info("RabbitMQ producer initialized")
-        thread = threading.Thread(target=start_consumer, daemon=True)
-        thread.start()
-        logger.info("RabbitMQ consumer started in background thread")
+        consumer_task = asyncio.create_task(run_consumer())
+        logger.info("RabbitMQ consumer started in background task")
     except Exception as e:
         logger.error(f"Failed to initialize RabbitMQ producer: {e}")
 
@@ -44,6 +45,15 @@ async def startup_event():
 @app.on_event("shutdown")
 async def shutdown_event():
     """Close RabbitMQ connection on app shutdown."""
+    global consumer_task
+    if consumer_task is not None:
+        consumer_task.cancel()
+        try:
+            await consumer_task
+        except asyncio.CancelledError:
+            pass
+    if consumer is not None:
+        await consumer.stop_consuming()
     await close_producer()
     logger.info("RabbitMQ producer closed")
 
