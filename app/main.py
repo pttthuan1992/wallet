@@ -31,10 +31,8 @@ async def startup_event():
     global consumer_task
     try:
         producer = await get_producer()
-        # Declare queues
-        await producer.declare_queue("user_events")
-        await producer.declare_queue("wallet_events")
-        await producer.declare_queue("transfer_events")
+        # Declare queues + dead-letter topology
+        await producer.declare_topology()
         logger.info("RabbitMQ producer initialized")
         consumer_task = asyncio.create_task(run_consumer())
         logger.info("RabbitMQ consumer started in background task")

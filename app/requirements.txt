@@ -8,3 +8,4 @@ sqlmodel
 asyncpg
 aio-pika
 isort
+debugpy

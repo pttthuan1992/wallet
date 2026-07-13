@@ -4,7 +4,10 @@ from typing import Any, Dict, Optional
 
 import aio_pika
 
+from messaging.queue_config import declare_topology
+
 logger = logging.getLogger(__name__)
+
 
 
 class RabbitMQProducer:
@@ -68,7 +71,18 @@ class RabbitMQProducer:
         """Ensure an open connection/channel is available and return the channel."""
         if self.connection is None or self.connection.is_closed:
             await self.connect()
+        elif self.channel is None or self.channel.is_closed:
+            # Connection is alive but the channel was closed (e.g. by a
+            # channel-level error). Reopen it instead of reusing the dead one.
+            self.channel = await self.connection.channel()
+            logger.info("Reopened closed RabbitMQ channel")
         return self.channel
+
+    async def declare_topology(self) -> None:
+        """Declare all queues and the dead-letter topology (idempotent)."""
+        channel = await self._ensure_channel()
+        await declare_topology(channel)
+        logger.info("Declared RabbitMQ topology (queues + dead-letter)")
 
     async def declare_queue(self, queue_name: str, durable: bool = True) -> None:
         """

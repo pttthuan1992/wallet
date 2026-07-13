@@ -42,3 +42,4 @@ async def update_user(user: UserRequest):
 @router.delete("/users", status_code=status.HTTP_200_OK)
 async def delete_users_api(user_ids: List[int] = Body(...)):
     await publish_delete_users(user_ids)
+    return "OK"

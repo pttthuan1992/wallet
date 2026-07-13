@@ -18,6 +18,7 @@ from services.user_service import (create_user_service,
                                     delete_user_service,
                                     update_user_service)
 from services.wallet_service import create_wallet_service, delete_wallets_service, update_wallet_service
+from messaging.queue_config import declare_topology
 
 
 logging.basicConfig(level=logging.INFO)
@@ -164,23 +165,28 @@ class RabbitMQConsumer:
         try:
             success = await handler.handle(data)
         except Exception as e:
+            # Unexpected/transient error: requeue once so it can be retried.
             logger.error(f"Error processing message from {queue_name}: {e}")
-            await message.nack(requeue=True)
+            await message.nack(requeue=not message.redelivered)
             return
 
         if success:
             await message.ack()
         else:
-            logger.warning(f"Message nacked and requeued from {queue_name}")
-            await message.nack(requeue=True)
+            # Handler rejected the message (permanent/business failure, e.g. the
+            # record already exists). Do NOT requeue, otherwise the same poison
+            # message is redelivered forever in a tight loop. Drop it instead.
+            logger.warning(f"Message rejected (not requeued) from {queue_name}")
+            await message.nack(requeue=False)
 
     async def start_consuming(self, queue_names: list, prefetch_count: int = 1) -> None:
         if self.connection is None or self.connection.is_closed:
             await self.connect()
 
         await self.channel.set_qos(prefetch_count=prefetch_count)
+        await declare_topology(self.channel)
         for queue_name in queue_names:
-            queue = await self.channel.declare_queue(queue_name, durable=True)
+            queue = await self.channel.get_queue(queue_name)
             await queue.consume(partial(self._on_message, queue_name))
             logger.info(f"Started consuming from queue: {queue_name}")
 

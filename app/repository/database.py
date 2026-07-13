@@ -9,7 +9,7 @@ DATABASE_URL_ASYNC = "postgresql+asyncpg://postgres:ThuanPhan_92@localhost:5432/
 
 engine_async = create_async_engine(
     DATABASE_URL_ASYNC,
-    echo=True,
+    echo=False,
 )
 
 async_session = async_sessionmaker(engine_async, expire_on_commit=False, class_=AsyncSession)

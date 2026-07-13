@@ -38,6 +38,7 @@ async def create_user_service(username: str) -> None:
             await session.refresh(user)
         except Exception as e:
             await session.rollback()
+            print(f"Failed creating user {username} from event: {e}")
             logger.warning(f"Failed creating user {username} from event: {e}")
 
 
@@ -67,31 +68,43 @@ async def delete_user_service(user_id: int) -> None:
             await session.commit()
         except Exception as e:
             await session.rollback()
-            logger.warning(f"Failed deleting user {user_id} from event: {e}")
+            # Do NOT swallow: re-raise so the consumer nacks the message and it
+            # is dead-lettered instead of being acked as a false success.
+            logger.error(f"Failed deleting user {user_id} from event: {e}")
+            raise
 
 async def publish_create_user(username: str) -> User:
-    print(f"publish_create_user: {username}")
+    async with async_session() as session:
+        existing = await session.execute(select(User).where(User.name == username))
+        if existing.scalars().first():
+            raise HTTPException(status_code=409, detail=f"User {username} already exists!")
     producer = await get_producer()
-    await producer.publish_user_event(
+    ok = await producer.publish_user_event(
         event_type="created",
         user_id=None,
         user_data={"username": username},
     )
+    if not ok:
+        raise HTTPException(status_code=502, detail="Failed to queue create-user event")
 
 async def publish_update_user(user: UserInfo) -> None:
      producer = await get_producer()
-     await producer.publish_user_event(
+     ok = await producer.publish_user_event(
          event_type="updated",
          user_id=user.id,
          user_data={"username": user.name},
      )
+     if not ok:
+         raise HTTPException(status_code=502, detail=f"Failed to queue update event for user {user.id}")
 
 
 async def publish_delete_users(user_ids: List[int]) -> None:
      producer = await get_producer()
      for user_id in user_ids:
-         await producer.publish_user_event(
+         ok = await producer.publish_user_event(
              event_type="deleted",
              user_id=user_id,
              user_data={},
          )
+         if not ok:
+             raise HTTPException(status_code=502, detail=f"Failed to queue delete event for user {user_id}")
