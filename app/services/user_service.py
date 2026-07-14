@@ -2,15 +2,25 @@ from typing import List, Optional
 import logging
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.user_models import User, UserInfo
+from models.user_models import User, UserInfo, UserRequest
 from messaging.rabbitmq_producer import get_producer
 from repository.database import async_session
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+async def get_existing_user_by_name(username: str,) -> Optional[User]:
+    async with async_session() as session:
+        query = select(User).where(func.upper(User.name) == username.upper())
+        result = await session.execute(query)
+        return result.scalars().first()
+
+async def get_existing_user_by_id(user_id: int) -> Optional[User]:
+    async with async_session() as session:
+        return await session.get(User, user_id)
 
 async def get_users_service(session: AsyncSession) -> List[UserInfo]:
     result = await session.execute(select(User))
@@ -22,14 +32,10 @@ async def get_user_service(session: AsyncSession, user_id: int) -> Optional[User
     return await session.get(User, user_id)
 
 async def create_user_service(username: str) -> None:
+    if await get_existing_user_by_name(username):
+        logger.info(f"User {username} already exists, skipping create")
+        return
     async with async_session() as session:
-        existing_user = await session.execute(select(User).where(User.name == username))
-        print(f"username =================== {username}")
-        print(f"existing_user =================== {existing_user}")
-        existing_user = existing_user.scalars().first()
-        if existing_user:
-            raise HTTPException(status_code=409, detail=f"User {username} already exists!")
-       
         user = User(name=username)
         # print(f"create_user_service: {user}")
         session.add(user)
@@ -45,9 +51,10 @@ async def create_user_service(username: str) -> None:
 async def update_user_service(user_id: int, username: str) -> None:
     async with async_session() as session:
         user_db = await session.get(User, user_id)
-        if not user_db:
-            logger.info(f"User {user_id} not found!")
-            return
+        if not await get_existing_user_by_id(user_id):
+            raise HTTPException(status_code=404, detail=f"User with ID {user_id} not found!")
+        if await get_existing_user_by_name(username):
+            raise HTTPException(status_code=409, detail=f"User {username} already exists!")
         user_db.name = username
         try:
             await session.commit()
@@ -73,11 +80,9 @@ async def delete_user_service(user_id: int) -> None:
             logger.error(f"Failed deleting user {user_id} from event: {e}")
             raise
 
-async def publish_create_user(username: str) -> User:
-    async with async_session() as session:
-        existing = await session.execute(select(User).where(User.name == username))
-        if existing.scalars().first():
-            raise HTTPException(status_code=409, detail=f"User {username} already exists!")
+async def publish_create_user(username: str) -> None:
+    if await get_existing_user_by_name(username):
+        raise HTTPException(status_code=409, detail=f"User {username} already exists!")
     producer = await get_producer()
     ok = await producer.publish_user_event(
         event_type="created",
@@ -87,15 +92,19 @@ async def publish_create_user(username: str) -> User:
     if not ok:
         raise HTTPException(status_code=502, detail="Failed to queue create-user event")
 
-async def publish_update_user(user: UserInfo) -> None:
-     producer = await get_producer()
-     ok = await producer.publish_user_event(
-         event_type="updated",
-         user_id=user.id,
-         user_data={"username": user.name},
-     )
-     if not ok:
-         raise HTTPException(status_code=502, detail=f"Failed to queue update event for user {user.id}")
+async def publish_update_user(user: UserRequest) -> None:
+    if not await get_existing_user_by_id(user.id):
+        raise HTTPException(status_code=404, detail=f"User with ID {user.id} not found!")
+    if await get_existing_user_by_name(user.name):
+        raise HTTPException(status_code=409, detail=f"User {user.name} already exists!")
+    producer = await get_producer()
+    ok = await producer.publish_user_event(
+        event_type="updated",
+        user_id=user.id,
+        user_data={"username": user.name},
+    )
+    if not ok:
+        raise HTTPException(status_code=502, detail=f"Failed to queue update event for user {user.id}")
 
 
 async def publish_delete_users(user_ids: List[int]) -> None:
@@ -107,4 +116,4 @@ async def publish_delete_users(user_ids: List[int]) -> None:
              user_data={},
          )
          if not ok:
-             raise HTTPException(status_code=502, detail=f"Failed to queue delete event for user {user_id}")
+             raise HTTPException(status_code=502, detail=f"Failed to q ueue delete event for user {user_id}")

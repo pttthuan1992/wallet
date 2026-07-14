@@ -3,6 +3,7 @@ import logging
 
 from fastapi import FastAPI
 
+from exception_handlers import register_exception_handlers
 from routers.transfers import router as transfers_router
 from routers.users import router as users_router
 from routers.wallets import router as wallets_router
@@ -12,6 +13,7 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("uvicorn.error")
 
 app = FastAPI()
+register_exception_handlers(app)
 
 consumer: RabbitMQConsumer | None = None
 consumer_task: asyncio.Task | None = None
