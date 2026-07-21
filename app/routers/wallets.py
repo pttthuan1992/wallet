@@ -1,11 +1,18 @@
 from typing import List
 
-from fastapi import APIRouter, Body, Depends
+from fastapi import APIRouter, Body, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.wallet_models import WalletCreate, WalletInfo
+from models.wallet_models import WalletCreate, WalletInfo, WalletUpdate
 from repository.database import get_db
-from services.wallet_service import get_wallets_service
+from exceptions import WalletNotFound
+from services.wallet_service import (
+    get_wallets_service,
+    get_wallet_service,
+    publish_create_wallet,
+    publish_delete_wallets,
+    publish_update_wallet,
+)
 
 router = APIRouter(tags=["wallets"])
 
@@ -15,15 +22,31 @@ async def read_wallets(db: AsyncSession = Depends(get_db)):
     return await get_wallets_service(db)
 
 
-# @router.post("/wallets", response_model=WalletInfo)
-# async def create_wallet_endpoint(wallet: WalletCreate, db: AsyncSession = Depends(get_db)):
-#     return await create_wallet_service(db, wallet)
+@router.get("/wallet/{wallet_id}", response_model=WalletInfo)
+async def read_wallet(wallet_id: int, db: AsyncSession = Depends(get_db)):
+    wallet = await get_wallet_service(db, wallet_id)
+    if wallet is None:
+        raise WalletNotFound(wallet_id)
+    return WalletInfo(id=wallet.id, user_id=wallet.user_id, balance=wallet.balance)
 
 
-# @router.delete("/wallets", response_model=object)
-# async def delete_wallets_api(
-#     wallet_ids: List[int] = Body(...),
-#     db: AsyncSession = Depends(get_db),
-# ):
-#     await delete_wallets_service(db, wallet_ids)
-#     return {"ok": True}
+@router.post("/wallet", status_code=status.HTTP_201_CREATED)
+async def create_wallet_endpoint(wallet: WalletCreate):
+    await publish_create_wallet(
+        wallet_id=wallet.user_id,
+        user_id=wallet.user_id,
+        balance=wallet.balance,
+    )
+    return {"message": f"Wallet for user {wallet.user_id} created successfully!"}
+
+
+@router.put("/wallet", status_code=status.HTTP_200_OK)
+async def update_wallet(wallet: WalletUpdate):
+    await publish_update_wallet(wallet)
+    return {"message": f"Wallet '{wallet.id}' updated successfully!"}
+
+
+@router.delete("/wallets", status_code=status.HTTP_200_OK)
+async def delete_wallets_api(wallet_ids: List[int] = Body(...)):
+    await publish_delete_wallets(wallet_ids)
+    return "OK"

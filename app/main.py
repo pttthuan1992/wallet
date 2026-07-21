@@ -3,7 +3,7 @@ import logging
 
 from fastapi import FastAPI
 
-from exception_handlers import register_exception_handlers
+from exceptions import register_exception_handlers
 from routers.transfers import router as transfers_router
 from routers.users import router as users_router
 from routers.wallets import router as wallets_router

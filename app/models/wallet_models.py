@@ -1,7 +1,8 @@
+from datetime import datetime
 from decimal import Decimal
 
 from pydantic import BaseModel, Field
-from sqlalchemy import Column, ForeignKey, Integer, Numeric
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, Numeric, String
 
 from models.user_models import Base
 
@@ -31,6 +32,11 @@ class WalletInfo(BaseModel):
         orm_mode = True
 
 
+class WalletUpdate(BaseModel):
+    id: int
+    balance: Decimal = Field(..., max_digits=15, decimal_places=2, ge=0)
+
+
 class TransferRequest(BaseModel):
     from_wallet_id: int
     to_wallet_id: int
@@ -40,3 +46,18 @@ class TransferRequest(BaseModel):
 class TransferResult(BaseModel):
     from_wallet: WalletInfo
     to_wallet: WalletInfo
+
+
+class Transfer(Base):
+    __tablename__ = 'transfers'
+
+    id = Column(Integer, primary_key=True, index=True)
+    transfer_id = Column(String(255), unique=True, nullable=False, index=True)
+    from_wallet_id = Column(Integer, ForeignKey('wallets.id'), nullable=False)
+    to_wallet_id = Column(Integer, ForeignKey('wallets.id'), nullable=False)
+    amount = Column(Numeric(15, 2), nullable=False)
+    status = Column(String(50), default="completed")
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    class Config:
+        orm_mode = True

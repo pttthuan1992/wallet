@@ -1,10 +1,11 @@
 from typing import List
 
-from fastapi import APIRouter, Body, Depends, HTTPException, status
+from fastapi import APIRouter, Body, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.user_models import CreateUserRequest, UserInfo, UserRequest
 from repository.database import get_db
+from exceptions import UserNotFound
 from services.user_service import (
     get_user_service,
     get_users_service,
@@ -25,7 +26,7 @@ async def read_users(db: AsyncSession = Depends(get_db)):
 async def read_user(user_id: int, db: AsyncSession = Depends(get_db)):
     user = await get_user_service(db, user_id)
     if user is None:
-        raise HTTPException(status_code=404, detail="User not found")
+        raise UserNotFound(user_id)
     return user
 
 @router.post("/user", status_code=status.HTTP_201_CREATED)

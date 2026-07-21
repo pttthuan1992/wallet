@@ -5,17 +5,27 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.wallet_models import TransferRequest, TransferResult, Wallet
+from models.wallet_models import Transfer, TransferRequest, TransferResult, Wallet
 from repository.database import async_session
 from messaging.rabbitmq_producer import get_producer
 
 logger = logging.getLogger(__name__)
 
 async def transfer_funds_service(
-    from_wallet_id: int, to_wallet_id: int, amount: Decimal,
+    from_wallet_id: int, to_wallet_id: int, amount: Decimal, transfer_id: str
 ) -> bool:
     if amount <= 0:
         raise HTTPException(status_code=400, detail="Transfer amount must be positive")
+    
+    # Check if transfer already processed (idempotency)
+    async with async_session() as session:
+        existing_transfer = await session.execute(
+            select(Transfer).where(Transfer.transfer_id == transfer_id)
+        )
+        if existing_transfer.scalar_one_or_none():
+            logger.warning(f"Transfer {transfer_id} already processed, skipping")
+            return True
+    
     async with async_session() as session:
         await session.execute(
             select(Wallet)

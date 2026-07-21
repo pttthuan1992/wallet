@@ -104,6 +104,7 @@ class TransferEventHandler(MessageHandler):
                 from_wallet_id=from_wallet_id,
                 to_wallet_id=to_wallet_id,
                 amount=Decimal(str(amount)),
+                transfer_id=transfer_id,
             )
             return True
         except Exception as e:
