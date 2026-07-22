@@ -5,10 +5,10 @@ from decimal import Decimal
 import logging
 from typing import List, Optional
 
-from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from exceptions import QueueError, WalletNotFound
 from models.wallet_models import Wallet, WalletCreate, WalletInfo, WalletUpdate
 from repository.database import async_session
 from messaging.rabbitmq_producer import get_producer
@@ -133,7 +133,7 @@ async def publish_create_wallet(
 ) -> None:
     """Publish wallet creation event to RabbitMQ."""
     producer = await get_producer()
-    await producer.publish_wallet_event(
+    ok = await producer.publish_wallet_event(
         event_type="created",
         wallet_id=wallet_id,
         wallet_data={
@@ -142,12 +142,14 @@ async def publish_create_wallet(
             "balance": float(balance),
         },
     )
+    if not ok:
+        raise QueueError(f"Failed to queue create event for wallet {wallet_id}")
 
 
 async def publish_update_wallet(wallet: WalletUpdate) -> None:
     """Publish wallet update event to RabbitMQ."""
     if not await get_existing_wallet_by_id(wallet.id):
-        raise HTTPException(status_code=404, detail=f"Wallet with ID {wallet.id} not found!")
+        raise WalletNotFound(wallet.id)
     producer = await get_producer()
     ok = await producer.publish_wallet_event(
         event_type="updated",
@@ -157,15 +159,17 @@ async def publish_update_wallet(wallet: WalletUpdate) -> None:
         },
     )
     if not ok:
-        raise HTTPException(status_code=502, detail=f"Failed to queue update event for wallet {wallet.id}")
+        raise QueueError(f"Failed to queue update event for wallet {wallet.id}")
 
 
 async def publish_delete_wallets(wallet_ids: List[int]) -> None:
     """Publish wallet deletion events to RabbitMQ."""
     producer = await get_producer()
     for wallet_id in wallet_ids:
-        await producer.publish_wallet_event(
+        ok = await producer.publish_wallet_event(
             event_type="deleted",
             wallet_id=wallet_id,
             wallet_data={"id": wallet_id},
         )
+        if not ok:
+            raise QueueError(f"Failed to queue delete event for wallet {wallet_id}")

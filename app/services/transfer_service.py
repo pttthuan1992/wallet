@@ -1,23 +1,41 @@
 from decimal import Decimal
 import logging
+from uuid import uuid4
 
-from fastapi import HTTPException
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.wallet_models import Transfer, TransferRequest, TransferResult, Wallet
-from repository.database import async_session
+from exceptions import InsufficientBalance, InvalidTransfer, QueueError, SameWalletTransfer, WalletNotFound
 from messaging.rabbitmq_producer import get_producer
+from models.wallet_models import Transfer, TransferRequest, Wallet
+from repository.database import async_session
 
 logger = logging.getLogger(__name__)
+
+
+async def publish_transfer(transfer: TransferRequest) -> None:
+    if transfer.amount <= 0:
+        raise InvalidTransfer("Transfer amount must be positive")
+    if transfer.from_wallet_id == transfer.to_wallet_id:
+        raise SameWalletTransfer()
+
+    producer = await get_producer()
+    ok = await producer.publish_transfer_event(
+        transfer_id=str(uuid4()),
+        from_wallet_id=transfer.from_wallet_id,
+        to_wallet_id=transfer.to_wallet_id,
+        amount=float(transfer.amount),
+        status="pending",
+    )
+    if not ok:
+        raise QueueError("Failed to queue transfer event")
+
 
 async def transfer_funds_service(
     from_wallet_id: int, to_wallet_id: int, amount: Decimal, transfer_id: str
 ) -> bool:
     if amount <= 0:
-        raise HTTPException(status_code=400, detail="Transfer amount must be positive")
-    
-    # Check if transfer already processed (idempotency)
+        raise InvalidTransfer("Transfer amount must be positive")
+
     async with async_session() as session:
         existing_transfer = await session.execute(
             select(Transfer).where(Transfer.transfer_id == transfer_id)
@@ -35,26 +53,20 @@ async def transfer_funds_service(
 
         from_wallet = await session.get(Wallet, from_wallet_id)
         if not from_wallet:
-            raise HTTPException(
-                status_code=404,
-                detail=f"Source wallet {from_wallet_id} not found",
-            )
+            raise WalletNotFound(message=f"Source wallet {from_wallet_id} not found")
 
         to_wallet = await session.get(Wallet, to_wallet_id)
         if not to_wallet:
-            raise HTTPException(
-                status_code=404,
-                detail=f"Destination wallet {to_wallet_id} not found",
-            )
+            raise WalletNotFound(message=f"Destination wallet {to_wallet_id} not found")
 
         if from_wallet.id == to_wallet.id:
-            raise HTTPException(status_code=400, detail="Cannot transfer to the same wallet")
+            raise SameWalletTransfer()
 
         from_balance = from_wallet.balance or Decimal("0.00")
         to_balance = to_wallet.balance or Decimal("0.00")
 
         if from_balance < amount:
-            raise HTTPException(status_code=400, detail="Insufficient balance")
+            raise InsufficientBalance()
 
         from_wallet.balance = from_balance - amount
         to_wallet.balance = to_balance + amount
