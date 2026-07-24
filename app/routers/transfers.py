@@ -10,6 +10,7 @@ router = APIRouter(tags=["transfers"])
 async def transfer_funds(
     transfer: TransferRequest,
 ):
+    """Publish a transfer event and return the initiated transfer details."""
     await publish_transfer(transfer)
     return {
         "message": "Transfer initiated successfully",

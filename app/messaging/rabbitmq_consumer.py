@@ -38,6 +38,7 @@ class UserEventHandler(MessageHandler):
     """Handler for user events."""
 
     async def handle(self, message: dict) -> bool:
+        """Process user events (created, updated, deleted) from the queue."""
         try:
             event_type = message.get("event_type")
             user_id = message.get("user_id")
@@ -62,6 +63,7 @@ class WalletEventHandler(MessageHandler):
     """Handler for wallet events."""
 
     async def handle(self, message: dict) -> bool:
+        """Process wallet events (created, updated, deleted) from the queue."""
         try:
             event_type = message.get("event_type")
             wallet_id = message.get("wallet_id")
@@ -90,6 +92,7 @@ class TransferEventHandler(MessageHandler):
     """Handler for transfer events."""
 
     async def handle(self, message: dict) -> bool:
+        """Process transfer events and execute fund transfers between wallets."""
         try:
             transfer_id = message.get("transfer_id")
             from_wallet_id = message.get("from_wallet_id")
@@ -133,6 +136,7 @@ class RabbitMQConsumer:
         self.handlers: dict[str, MessageHandler] = {}
 
     async def connect(self) -> None:
+        """Connect to RabbitMQ and open a channel for consuming."""
         self.connection = await aio_pika.connect_robust(
             host=self.host,
             port=self.port,
@@ -144,12 +148,14 @@ class RabbitMQConsumer:
         logger.info(f"Consumer connected to RabbitMQ at {self.host}:{self.port}")
 
     def register_handler(self, queue_name: str, handler: MessageHandler) -> None:
+        """Register a handler instance for a given queue name."""
         self.handlers[queue_name] = handler
         logger.info(f"Registered handler for queue: {queue_name}")
 
     async def _on_message(
         self, queue_name: str, message: AbstractIncomingMessage
     ) -> None:
+        """Handle incoming RabbitMQ messages by dispatching to a registered handler."""
         try:
             data = json.loads(message.body)
         except json.JSONDecodeError as e:
@@ -181,6 +187,7 @@ class RabbitMQConsumer:
             await message.nack(requeue=False)
 
     async def start_consuming(self, queue_names: list, prefetch_count: int = 1) -> None:
+        """Start consuming messages from the given queues."""
         if self.connection is None or self.connection.is_closed:
             await self.connect()
 
@@ -195,6 +202,7 @@ class RabbitMQConsumer:
         await asyncio.Future()  # run forever until cancelled
 
     async def stop_consuming(self) -> None:
+        """Stop consuming and close the RabbitMQ connection."""
         try:
             if self.connection and not self.connection.is_closed:
                 await self.connection.close()
@@ -204,6 +212,7 @@ class RabbitMQConsumer:
 
 
 async def main() -> None:
+    """Start the RabbitMQ consumer when the module is run directly."""
     consumer = RabbitMQConsumer(
         host="localhost", port=5672, username="guest", password="guest"
     )

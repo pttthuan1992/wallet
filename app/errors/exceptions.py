@@ -4,6 +4,18 @@ from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from app.constants.constants import (
+    INSUFFICIENT_BALANCE,
+    INVALID_TRANSFER_REQUEST,
+    SAME_WALLET_TRANSFER,
+    USER_ALREADY_EXISTS,
+    USER_ALREADY_EXISTS_WITH_NAME,
+    USER_NOT_FOUND,
+    USER_NOT_FOUND_WITH_ID,
+    WALLET_NOT_FOUND,
+    WALLET_NOT_FOUND_WITH_ID,
+)
+
 
 def message_from_detail(detail: Any) -> str:
     if isinstance(detail, list) and detail:
@@ -39,9 +51,9 @@ class UserNotFound(AppException):
 
     def __init__(self, user_id: int | None = None, message: str | None = None) -> None:
         default_message = (
-            f"User with ID {user_id} not found!"
+            USER_NOT_FOUND_WITH_ID.format(user_id=user_id)
             if user_id is not None
-            else "User not found!"
+            else USER_NOT_FOUND
         )
         super().__init__(message or default_message)
 
@@ -51,9 +63,9 @@ class UserAlreadyExists(AppException):
 
     def __init__(self, username: str | None = None, message: str | None = None) -> None:
         default_message = (
-            f"User {username} already exists!"
+            USER_ALREADY_EXISTS_WITH_NAME.format(username=username)
             if username is not None
-            else "User already exists!"
+            else USER_ALREADY_EXISTS
         )
         super().__init__(message or default_message)
 
@@ -65,24 +77,24 @@ class WalletNotFound(AppException):
         self, wallet_id: int | None = None, message: str | None = None
     ) -> None:
         default_message = (
-            f"Wallet with ID {wallet_id} not found!"
+            WALLET_NOT_FOUND_WITH_ID.format(wallet_id=wallet_id)
             if wallet_id is not None
-            else "Wallet not found!"
+            else WALLET_NOT_FOUND
         )
         super().__init__(message or default_message)
 
 
 class InvalidTransfer(AppException):
     default_status_code = status.HTTP_400_BAD_REQUEST
-    default_message = "Invalid transfer request"
+    default_message = INVALID_TRANSFER_REQUEST
 
 
 class SameWalletTransfer(InvalidTransfer):
-    default_message = "Cannot transfer to the same wallet"
+    default_message = SAME_WALLET_TRANSFER
 
 
 class InsufficientBalance(InvalidTransfer):
-    default_message = "Insufficient balance"
+    default_message = INSUFFICIENT_BALANCE
 
 
 async def http_exception_handler(_: Request, exc: HTTPException) -> JSONResponse:

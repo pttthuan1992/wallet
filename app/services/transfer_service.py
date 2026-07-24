@@ -4,7 +4,8 @@ from uuid import uuid4
 
 from sqlalchemy import select
 
-from exceptions import InsufficientBalance, InvalidTransfer, QueueError, SameWalletTransfer, WalletNotFound
+from app.constants.constants import FAILED_TO_QUEUE_TRANSFER_EVENT, TRANSFER_AMOUNT_MUST_BE_POSITIVE
+from app.errors.exceptions import InsufficientBalance, InvalidTransfer, QueueError, SameWalletTransfer, WalletNotFound
 from messaging.rabbitmq_producer import get_producer
 from models.wallet_models import Transfer, TransferRequest, Wallet
 from repository.database import async_session
@@ -13,8 +14,9 @@ logger = logging.getLogger(__name__)
 
 
 async def publish_transfer(transfer: TransferRequest) -> None:
+    """Validate and publish a transfer event to RabbitMQ."""
     if transfer.amount <= 0:
-        raise InvalidTransfer("Transfer amount must be positive")
+        raise InvalidTransfer(TRANSFER_AMOUNT_MUST_BE_POSITIVE)
     if transfer.from_wallet_id == transfer.to_wallet_id:
         raise SameWalletTransfer()
 
@@ -27,14 +29,15 @@ async def publish_transfer(transfer: TransferRequest) -> None:
         status="pending",
     )
     if not ok:
-        raise QueueError("Failed to queue transfer event")
+        raise QueueError(FAILED_TO_QUEUE_TRANSFER_EVENT)
 
 
 async def transfer_funds_service(
     from_wallet_id: int, to_wallet_id: int, amount: Decimal, transfer_id: str
 ) -> bool:
+    """Execute a funds transfer between wallets while enforcing idempotency and balance checks."""
     if amount <= 0:
-        raise InvalidTransfer("Transfer amount must be positive")
+        raise InvalidTransfer(TRANSFER_AMOUNT_MUST_BE_POSITIVE)
 
     async with async_session() as session:
         existing_transfer = await session.execute(

@@ -8,7 +8,12 @@ from typing import List, Optional
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from exceptions import QueueError, WalletNotFound
+from app.constants.constants import (
+    FAILED_TO_QUEUE_CREATE_WALLET_EVENT,
+    FAILED_TO_QUEUE_DELETE_EVENT_FOR_WALLET,
+    FAILED_TO_QUEUE_UPDATE_EVENT_FOR_WALLET,
+)
+from app.errors.exceptions import QueueError, WalletNotFound
 from models.wallet_models import Wallet, WalletCreate, WalletInfo, WalletUpdate
 from repository.database import async_session
 from messaging.rabbitmq_producer import get_producer
@@ -32,6 +37,7 @@ async def get_wallet_service(session: AsyncSession, wallet_id: int) -> Optional[
 
 
 async def get_existing_wallet_by_id(wallet_id: int) -> Optional[Wallet]:
+    """Return a wallet by its database ID, or None if it does not exist."""
     async with async_session() as session:
         return await session.get(Wallet, wallet_id)
 
@@ -143,7 +149,9 @@ async def publish_create_wallet(
         },
     )
     if not ok:
-        raise QueueError(f"Failed to queue create event for wallet {wallet_id}")
+        raise QueueError(
+            FAILED_TO_QUEUE_CREATE_WALLET_EVENT.format(wallet_id=wallet_id)
+        )
 
 
 async def publish_update_wallet(wallet: WalletUpdate) -> None:
@@ -159,7 +167,9 @@ async def publish_update_wallet(wallet: WalletUpdate) -> None:
         },
     )
     if not ok:
-        raise QueueError(f"Failed to queue update event for wallet {wallet.id}")
+        raise QueueError(
+            FAILED_TO_QUEUE_UPDATE_EVENT_FOR_WALLET.format(wallet_id=wallet.id)
+        )
 
 
 async def publish_delete_wallets(wallet_ids: List[int]) -> None:
@@ -172,4 +182,6 @@ async def publish_delete_wallets(wallet_ids: List[int]) -> None:
             wallet_data={"id": wallet_id},
         )
         if not ok:
-            raise QueueError(f"Failed to queue delete event for wallet {wallet_id}")
+            raise QueueError(
+                FAILED_TO_QUEUE_DELETE_EVENT_FOR_WALLET.format(wallet_id=wallet_id)
+            )
