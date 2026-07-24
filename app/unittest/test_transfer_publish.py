@@ -44,6 +44,36 @@ class PublishTransferTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(context.exception.status_code, 400)
 
+    async def test_raises_for_non_positive_amount(self):
+        transfer = TransferRequest(
+            from_wallet_id=1,
+            to_wallet_id=2,
+            amount=Decimal("0.00"),
+        )
+
+        with self.assertRaises(HTTPException) as context:
+            await publish_transfer(transfer)
+
+        self.assertEqual(context.exception.status_code, 400)
+
+    async def test_raises_when_queue_publish_fails(self):
+        producer = AsyncMock()
+        producer.publish_transfer_event.return_value = False
+        transfer = TransferRequest(
+            from_wallet_id=1,
+            to_wallet_id=2,
+            amount=Decimal("12.34"),
+        )
+
+        with patch(
+            "services.transfer_service.get_producer",
+            AsyncMock(return_value=producer),
+        ):
+            with self.assertRaises(HTTPException) as context:
+                await publish_transfer(transfer)
+
+        self.assertEqual(context.exception.status_code, 502)
+
 
 if __name__ == "__main__":
     unittest.main()

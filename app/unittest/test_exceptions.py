@@ -1,6 +1,6 @@
 import unittest
 
-from exceptions import InvalidTransfer, UserAlreadyExists, UserNotFound, WalletNotFound
+from app.errors.exceptions import InvalidTransfer, UserAlreadyExists, UserNotFound, WalletNotFound
 
 
 class ExceptionDefaultsTests(unittest.TestCase):
