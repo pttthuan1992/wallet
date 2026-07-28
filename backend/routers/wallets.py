@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.wallet_models import WalletCreate, WalletInfo, WalletUpdate
 from repository.database import get_db
-from app.errors.exceptions import WalletNotFound
+from errors.exceptions import WalletNotFound
 from services.wallet_service import (
     get_wallets_service,
     get_wallet_service,

@@ -8,12 +8,12 @@ from typing import List, Optional
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.constants.constants import (
+from constants.constants import (
     FAILED_TO_QUEUE_CREATE_WALLET_EVENT,
     FAILED_TO_QUEUE_DELETE_EVENT_FOR_WALLET,
     FAILED_TO_QUEUE_UPDATE_EVENT_FOR_WALLET,
 )
-from app.errors.exceptions import QueueError, WalletNotFound
+from errors.exceptions import QueueError, WalletNotFound
 from models.wallet_models import Wallet, WalletCreate, WalletInfo, WalletUpdate
 from repository.database import async_session
 from messaging.rabbitmq_producer import get_producer

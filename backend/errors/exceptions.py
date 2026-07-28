@@ -4,7 +4,7 @@ from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app.constants.constants import (
+from constants.constants import (
     INSUFFICIENT_BALANCE,
     INVALID_TRANSFER_REQUEST,
     SAME_WALLET_TRANSFER,

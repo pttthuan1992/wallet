@@ -4,8 +4,8 @@ from uuid import uuid4
 
 from sqlalchemy import select
 
-from app.constants.constants import FAILED_TO_QUEUE_TRANSFER_EVENT, TRANSFER_AMOUNT_MUST_BE_POSITIVE
-from app.errors.exceptions import InsufficientBalance, InvalidTransfer, QueueError, SameWalletTransfer, WalletNotFound
+from constants.constants import FAILED_TO_QUEUE_TRANSFER_EVENT, TRANSFER_AMOUNT_MUST_BE_POSITIVE
+from errors.exceptions import InsufficientBalance, InvalidTransfer, QueueError, SameWalletTransfer, WalletNotFound
 from messaging.rabbitmq_producer import get_producer
 from models.wallet_models import Transfer, TransferRequest, Wallet
 from repository.database import async_session

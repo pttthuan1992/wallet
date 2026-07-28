@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.user_models import CreateUserRequest, UserInfo, UserRequest
 from repository.database import get_db
-from app.errors.exceptions import UserNotFound
+from errors.exceptions import UserNotFound
 from services.user_service import (
     get_user_service,
     get_users_service,

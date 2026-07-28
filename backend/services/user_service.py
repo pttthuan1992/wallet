@@ -7,12 +7,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from models.user_models import User, UserInfo, UserRequest
 from messaging.rabbitmq_producer import get_producer
 from repository.database import async_session
-from app.constants.constants import (
+from constants.constants import (
     FAILED_TO_QUEUE_CREATE_USER_EVENT,
     FAILED_TO_QUEUE_DELETE_EVENT_FOR_USER,
     FAILED_TO_QUEUE_UPDATE_EVENT_FOR_USER,
 )
-from app.errors.exceptions import QueueError, UserAlreadyExists, UserNotFound
+from errors.exceptions import QueueError, UserAlreadyExists, UserNotFound
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
