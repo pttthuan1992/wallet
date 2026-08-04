@@ -1,12 +1,16 @@
-import { Layout, Menu } from 'antd';
+import { Layout, Menu, Typography } from 'antd';
 
 const { Sider } = Layout;
 
-function Sidebar({ menuItems, onSelect }) {
+function Sidebar({ menuItems, onSelect, selectedKey }) {
   return (
-    <Sider breakpoint="lg" collapsedWidth="0">
-      <div style={{ height: 64, margin: 16, background: 'rgba(255,255,255,0.2)', borderRadius: 8 }} />
-      <Menu theme="dark" mode="inline" defaultSelectedKeys={["profile"]} items={menuItems} onSelect={onSelect} />
+    <Sider breakpoint="lg" collapsedWidth="0" style={{ background: '#f0f6fa' }}>
+      <div className="app-logo">
+        <Typography.Title level={4} style={{ color: '#111', margin: 0, lineHeight: '64px' }}>
+          Finance
+        </Typography.Title>
+      </div>
+      <Menu theme="light" mode="inline" selectedKeys={[selectedKey]} items={menuItems} onSelect={onSelect} style={{ background: '#f0f6fa', borderRight: 'none' }} />
     </Sider>
   );
 }
