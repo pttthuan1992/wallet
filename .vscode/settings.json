@@ -1,0 +1,7 @@
+{
+    "chat.tools.terminal.autoApprove": {
+        "Push-Location": true,
+        "npm run build": true,
+        "Pop-Location": true
+    }
+}

@@ -17,6 +17,10 @@ npm install
 npm run dev
 ```
 
+4. Run the backend:
+```bash
+uvicorn main:app --reload
+```
 The app expects the backend API to be available at `http://localhost:8000`.
 
 ## Pages
