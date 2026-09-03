@@ -7,6 +7,18 @@ const api = axios.create({
   }
 });
 
+export async function getUsers() {
+  return (await api.get('/users')).data;
+}
+
+export async function getWallets() {
+  return (await api.get('/wallets')).data;
+}
+
+export async function getTransfers(walletId) {
+  return (await api.get(`/transfers/${walletId}`)).data;
+}
+
 export async function getUserProfile(userId) {
   const response = await api.get(`/user/${userId}`);
   return response.data;

@@ -1,8 +1,10 @@
 from decimal import Decimal
 import logging
+from typing import List
 from uuid import uuid4
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.constants import FAILED_TO_QUEUE_TRANSFER_EVENT, TRANSFER_AMOUNT_MUST_BE_POSITIVE
 from errors.exceptions import InsufficientBalance, InvalidTransfer, QueueError, SameWalletTransfer, WalletNotFound
@@ -11,6 +13,21 @@ from models.wallet_models import Transfer, TransferRequest, Wallet
 from repository.database import async_session
 
 logger = logging.getLogger(__name__)
+
+
+async def get_transfers_service(session: AsyncSession, wallet_id: int) -> List[Transfer]:
+    """Return transfers where the wallet is sender or receiver, newest first."""
+    result = await session.execute(
+        select(Transfer)
+        .where(
+            or_(
+                Transfer.from_wallet_id == wallet_id,
+                Transfer.to_wallet_id == wallet_id,
+            )
+        )
+        .order_by(Transfer.created_at.desc())
+    )
+    return result.scalars().all()
 
 
 async def publish_transfer(transfer: TransferRequest) -> None:

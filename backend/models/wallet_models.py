@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, Numeric, String
 
 from models.user_models import Base
@@ -46,6 +46,18 @@ class TransferRequest(BaseModel):
 class TransferResult(BaseModel):
     from_wallet: WalletInfo
     to_wallet: WalletInfo
+
+
+class TransferInfo(BaseModel):
+    id: int
+    transfer_id: str
+    from_wallet_id: int
+    to_wallet_id: int
+    amount: Decimal
+    status: str
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
 
 
 class Transfer(Base):

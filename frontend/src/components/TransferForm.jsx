@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { createTransfer } from '../api/client';
 
-function TransferForm({ selectedRecipient, onTransferComplete }) {
+function TransferForm({ fromWalletId, selectedRecipient, onTransferComplete }) {
   const [loading, setLoading] = useState(false);
   const [form] = Form.useForm();
 
@@ -18,10 +18,14 @@ function TransferForm({ selectedRecipient, onTransferComplete }) {
   }, [form, selectedRecipient]);
 
   const handleFinish = async (values) => {
+    if (!fromWalletId) {
+      message.error('Select a user first.');
+      return;
+    }
     setLoading(true);
     try {
       await createTransfer({
-        from_wallet_id: 1,
+        from_wallet_id: fromWalletId,
         to_wallet_id: Number(values.accountNumber),
         amount: values.amount,
       });
@@ -34,7 +38,7 @@ function TransferForm({ selectedRecipient, onTransferComplete }) {
       });
       form.resetFields(['amount', 'note']);
     } catch (error) {
-      message.error('Unable to submit transfer.');
+      message.error(error?.response?.data?.detail || 'Unable to submit transfer.');
     } finally {
       setLoading(false);
     }
@@ -49,7 +53,7 @@ function TransferForm({ selectedRecipient, onTransferComplete }) {
         <Input prefix={<UserOutlined />} placeholder="e.g. Sarah Jenkins" />
       </Form.Item>
       <Form.Item name="amount" label="Amount to Transfer" rules={[{ required: true, message: 'Enter an amount' }]}>
-        <InputNumber className="amount-input" min={1} precision={2} prefix="$" placeholder="0.00" addonAfter="USD" />
+        <InputNumber className="amount-input" min={1000} step={1000} precision={0} placeholder="0" addonAfter="VND" />
       </Form.Item>
       <Form.Item name="note" label="Note">
         <Input prefix={<FileTextOutlined />} placeholder="e.g. Freelance invoice payment" />
