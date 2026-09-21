@@ -11,7 +11,7 @@ class Wallet(Base):
     __tablename__ = 'wallets'
 
     id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey('users.id'), nullable=False, index=True)
+    user_id = Column(String(12), ForeignKey('users.id'), nullable=False, index=True)
     balance = Column(Numeric(15, 2), nullable=False, default=Decimal("0.00"))
 
     class Config:
@@ -19,13 +19,13 @@ class Wallet(Base):
 
 
 class WalletCreate(BaseModel):
-    user_id: int
+    user_id: str
     balance: Decimal =  Field(..., max_digits=15, decimal_places=2, ge=0)
 
 
 class WalletInfo(BaseModel):
     id: int
-    user_id: int
+    user_id: str
     balance: Decimal = Field(..., max_digits=15, decimal_places=2, ge=0)    
 
     class Config:

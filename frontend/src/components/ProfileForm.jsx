@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Button, Form, Input, message, Spin } from 'antd';
 import { getUserProfile, updateUserProfile } from '../api/client';
+import { useCurrentUser } from '../UserContext';
 
 function ProfileForm() {
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const userId = 1;
+  const { user } = useCurrentUser();
+  const userId = user?.id;
 
   useEffect(() => {
+    if (!userId) return;
     async function loadProfile() {
       try {
         const profile = await getUserProfile(userId);
@@ -20,7 +23,7 @@ function ProfileForm() {
       }
     }
     loadProfile();
-  }, [form]);
+  }, [userId, form]);
 
   const handleFinish = async (values) => {
     setSaving(true);

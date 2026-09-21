@@ -24,7 +24,7 @@ export function UserProvider({ children }) {
   const [users, setUsers] = useState([]);
   const [wallets, setWallets] = useState([]);
   const [transfers, setTransfers] = useState([]);
-  const [userId, setUserId] = useState(() => Number(localStorage.getItem('userId')) || null);
+  const [userId, setUserId] = useState(() => localStorage.getItem('userId') || null);
 
   useEffect(() => {
     Promise.all([getUsers(), getWallets()])

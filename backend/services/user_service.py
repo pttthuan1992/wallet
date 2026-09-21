@@ -27,7 +27,7 @@ async def get_existing_user_by_name(username: str,) -> Optional[User]:
         result = await session.execute(query)
         return result.scalars().first()
 
-async def get_existing_user_by_id(user_id: int) -> Optional[User]:
+async def get_existing_user_by_id(user_id: str) -> Optional[User]:
     """Return a user by its database ID.
 
     Returns None when no user exists for the given ID.
@@ -42,7 +42,7 @@ async def get_users_service(session: AsyncSession) -> List[UserInfo]:
     return [UserInfo(id=user.id, name=user.name) for user in users]
 
 
-async def get_user_service(session: AsyncSession, user_id: int) -> Optional[User]:
+async def get_user_service(session: AsyncSession, user_id: str) -> Optional[User]:
     """Load a single user by ID from the provided session."""
     return await session.get(User, user_id)
 
@@ -63,7 +63,7 @@ async def create_user_service(username: str) -> None:
             logger.warning(f"Failed creating user {username} from event: {e}")
 
 
-async def update_user_service(user_id: int, username: str) -> None:
+async def update_user_service(user_id: str, username: str) -> None:
     """Update a user's username after validating existence and uniqueness."""
     async with async_session() as session:
         user_db = await session.get(User, user_id)
@@ -80,7 +80,7 @@ async def update_user_service(user_id: int, username: str) -> None:
             logger.warning(f"Failed updating user {user_id} from event: {e}")
 
 
-async def delete_user_service(user_id: int) -> None:
+async def delete_user_service(user_id: str) -> None:
     """Delete a user by ID, raising if the delete commit fails."""
     async with async_session() as session:
         user_db = await session.get(User, user_id)
@@ -127,7 +127,7 @@ async def publish_update_user(user: UserRequest) -> None:
                 FAILED_TO_QUEUE_UPDATE_EVENT_FOR_USER.format(user_id=user.id)
             )
 
-async def publish_delete_users(user_ids: List[int]) -> None:
+async def publish_delete_users(user_ids: List[str]) -> None:
     """Publish delete events for a list of user IDs."""
     producer = await get_producer()
     for user_id in user_ids:

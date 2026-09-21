@@ -24,7 +24,7 @@ async def read_users(db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/user/{user_id}", response_model=UserInfo)
-async def read_user(user_id: int, db: AsyncSession = Depends(get_db)):
+async def read_user(user_id: str, db: AsyncSession = Depends(get_db)):
     """Return a user by its ID, or raise UserNotFound if not found."""
     user = await get_user_service(db, user_id)
     if user is None:
@@ -45,7 +45,7 @@ async def update_user(user: UserRequest):
  
  
 @router.delete("/users", status_code=status.HTTP_200_OK)
-async def delete_users_api(user_ids: List[int] = Body(...)):
+async def delete_users_api(user_ids: List[str] = Body(...)):
     """Publish delete events for multiple users."""
     await publish_delete_users(user_ids)
     return "OK"

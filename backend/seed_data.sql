@@ -9,7 +9,7 @@ SELECT 'user' || i FROM generate_series(1, 10) AS i;
 
 -- Opening balance in VND, deterministic per wallet so the reconcile below is idempotent.
 INSERT INTO wallets (user_id, balance)
-SELECT id, 40000000 + (id * 7919 % 61) * 1000000 FROM users;
+SELECT id, 40000000 + (id::bigint * 7919 % 61) * 1000000 FROM users;
 
 INSERT INTO transfers (transfer_id, from_wallet_id, to_wallet_id, amount, status, created_at)
 SELECT
@@ -26,7 +26,7 @@ CROSS JOIN LATERAL (SELECT id FROM wallets WHERE id <> w.wid ORDER BY random() L
 -- Reconcile: balance = opening + completed money in - completed money out.
 -- Safe to run standalone and repeatedly.
 UPDATE wallets w SET balance =
-    40000000 + (w.user_id * 7919 % 61) * 1000000
+    40000000 + (w.user_id::bigint * 7919 % 61) * 1000000
     + COALESCE((SELECT sum(amount) FROM transfers WHERE to_wallet_id = w.id AND status = 'completed'), 0)
     - COALESCE((SELECT sum(amount) FROM transfers WHERE from_wallet_id = w.id AND status = 'completed'), 0);
 

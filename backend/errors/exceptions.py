@@ -49,7 +49,7 @@ class QueueError(AppException):
 class UserNotFound(AppException):
     default_status_code = status.HTTP_404_NOT_FOUND
 
-    def __init__(self, user_id: int | None = None, message: str | None = None) -> None:
+    def __init__(self, user_id: str | None = None, message: str | None = None) -> None:
         default_message = (
             USER_NOT_FOUND_WITH_ID.format(user_id=user_id)
             if user_id is not None

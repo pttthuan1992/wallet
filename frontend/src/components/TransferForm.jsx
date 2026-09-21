@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { createTransfer } from '../api/client';
 
-function TransferForm({ fromWalletId, selectedRecipient, onTransferComplete }) {
+function TransferForm({ fromWalletId, selectedRecipient, walletIdByUser = {}, onTransferComplete }) {
   const [loading, setLoading] = useState(false);
   const [form] = Form.useForm();
 
@@ -22,11 +22,16 @@ function TransferForm({ fromWalletId, selectedRecipient, onTransferComplete }) {
       message.error('Select a user first.');
       return;
     }
+    const toWalletId = selectedRecipient?.walletId ?? walletIdByUser[String(values.accountNumber)];
+    if (!toWalletId) {
+      message.error('Unknown recipient user ID.');
+      return;
+    }
     setLoading(true);
     try {
       await createTransfer({
         from_wallet_id: fromWalletId,
-        to_wallet_id: Number(values.accountNumber),
+        to_wallet_id: toWalletId,
         amount: values.amount,
       });
       message.success('Transfer request submitted successfully');
@@ -46,8 +51,8 @@ function TransferForm({ fromWalletId, selectedRecipient, onTransferComplete }) {
 
   return (
     <Form form={form} className="transfer-form" layout="vertical" onFinish={handleFinish}>
-      <Form.Item name="accountNumber" label="Recipient Account Number" rules={[{ required: true, message: 'Enter an account number' }]}>
-        <Input prefix={<NumberOutlined />} placeholder="Enter IBAN or account number" />
+      <Form.Item name="accountNumber" label="Recipient User ID" rules={[{ required: true, message: 'Enter a user ID' }]}>
+        <Input prefix={<NumberOutlined />} placeholder="Enter 12-digit user ID" />
       </Form.Item>
       <Form.Item name="recipientName" label="Recipient Name" rules={[{ required: true, message: 'Enter the recipient name' }]}>
         <Input prefix={<UserOutlined />} placeholder="e.g. Sarah Jenkins" />

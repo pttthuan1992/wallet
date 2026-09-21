@@ -134,7 +134,7 @@ class RabbitMQProducer:
             logger.error(f"Failed to publish message to {queue_name}: {e}")
             return False
 
-    async def publish_user_event(self, event_type: str, user_id: int, user_data: Dict[str, Any]) -> bool:
+    async def publish_user_event(self, event_type: str, user_id: str, user_data: Dict[str, Any]) -> bool:
         """
         Publish a user-related event.
 

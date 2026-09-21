@@ -18,13 +18,19 @@ function TransferMoney() {
     [users, wallets]
   );
 
+  const walletIdByUser = useMemo(
+    () => Object.fromEntries(wallets.map((item) => [String(item.user_id), item.id])),
+    [wallets]
+  );
+
   const recentRecipients = wallets
     .filter((item) => item.id !== wallet?.id)
     .slice(0, 5)
     .map((item) => ({
       name: nameByWallet[item.id],
-      accountNumber: String(item.id),
-      displayAccount: `Wallet #${item.id}`,
+      accountNumber: String(item.user_id),
+      displayAccount: `User ID ${item.user_id}`,
+      walletId: item.id,
       initials: (nameByWallet[item.id] || '?').slice(0, 2).toUpperCase(),
       color: '#95b8d1'
     }));
@@ -81,7 +87,7 @@ function TransferMoney() {
       <div className="transfer-grid">
         <Card className="transfer-panel" bordered={false}>
           <div className="panel-heading"><div className="panel-icon"><BankOutlined /></div><div><Typography.Title level={4}>Fund transfer instantly</Typography.Title><Typography.Text type="secondary">Transfer funds globally with zero delay.</Typography.Text></div></div>
-          <TransferForm fromWalletId={wallet?.id} selectedRecipient={selectedRecipient} onTransferComplete={addTransfer} />
+          <TransferForm fromWalletId={wallet?.id} selectedRecipient={selectedRecipient} walletIdByUser={walletIdByUser} onTransferComplete={addTransfer} />
         </Card>
 
         <Card className="recipients-panel" bordered={false}>

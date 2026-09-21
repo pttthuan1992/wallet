@@ -45,7 +45,7 @@ class PublishUserTests(unittest.IsolatedAsyncioTestCase):
     async def test_publish_update_user_happy_case(self):
         producer = AsyncMock()
         producer.publish_user_event.return_value = True
-        user = UserRequest(id=1, name="alice")
+        user = UserRequest(id="100000000001", name="alice")
 
         with patch(
             "services.user_service.get_existing_user_by_id",
@@ -63,12 +63,12 @@ class PublishUserTests(unittest.IsolatedAsyncioTestCase):
 
         producer.publish_user_event.assert_awaited_once_with(
             event_type="updated",
-            user_id=1,
+            user_id="100000000001",
             user_data={"username": "alice"},
         )
 
     async def test_publish_update_user_raises_when_user_not_found(self):
-        user = UserRequest(id=99, name="alice")
+        user = UserRequest(id="100000000099", name="alice")
         with patch(
             "services.user_service.get_existing_user_by_id",
             AsyncMock(return_value=None),
@@ -79,7 +79,7 @@ class PublishUserTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(context.exception.status_code, 404)
 
     async def test_publish_update_user_raises_when_name_exists(self):
-        user = UserRequest(id=1, name="alice")
+        user = UserRequest(id="100000000001", name="alice")
         with patch(
             "services.user_service.get_existing_user_by_id",
             AsyncMock(return_value=object()),

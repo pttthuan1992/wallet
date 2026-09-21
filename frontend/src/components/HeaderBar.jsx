@@ -41,7 +41,7 @@ function HeaderBar() {
             items: profileItems,
             selectable: true,
             selectedKeys: user ? [String(user.id)] : [],
-            onClick: ({ key }) => selectUser(Number(key))
+            onClick: ({ key }) => selectUser(key)
           }}
           placement="bottomRight"
           trigger={['click']}
