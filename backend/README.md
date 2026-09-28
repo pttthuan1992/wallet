@@ -12,3 +12,12 @@ psql -U postgres
 
 # Execute sql 
 psql -U postgres -d wallet -f migrate_user_id.sql
+
+# Ideas 
+workers
+load balancer
+rate limiting/backpressure
+monitoring
+
+Circruit break
+fraud detection

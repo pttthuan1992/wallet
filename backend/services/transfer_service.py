@@ -90,6 +90,15 @@ async def transfer_funds_service(
 
         from_wallet.balance = from_balance - amount
         to_wallet.balance = to_balance + amount
+        session.add(
+            Transfer(
+                transfer_id=transfer_id,
+                from_wallet_id=from_wallet_id,
+                to_wallet_id=to_wallet_id,
+                amount=amount,
+                status="completed",
+            )
+        )
         try:
             await session.commit()
             await session.refresh(from_wallet)

@@ -1,11 +1,11 @@
 import { Layout, theme } from 'antd';
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { UserOutlined, SendOutlined, WalletOutlined, AreaChartOutlined, DashboardOutlined } from '@ant-design/icons';
+import { UserOutlined, SendOutlined, TeamOutlined, AreaChartOutlined, DashboardOutlined } from '@ant-design/icons';
 import HeaderBar from './components/HeaderBar';
 import Sidebar from './components/Sidebar';
 import Dashboard from './pages/Dashboard';
 import TransferMoney from './pages/TransferMoney';
-import Wallet from './pages/Wallet';
+import Management from './pages/Management';
 import Charts from './pages/Charts';
 
 const { Content, Footer } = Layout;
@@ -20,7 +20,7 @@ function App() {
   const routeToKey = {
     '/dashboard': 'dashboard',
     '/transfer': 'transfer',
-    '/wallet': 'wallet',
+    '/management': 'management',
     '/charts': 'charts'
   };
 
@@ -33,13 +33,13 @@ function App() {
         menuItems={[
           { key: 'dashboard', icon: <DashboardOutlined />, label: 'Dashboard' },
           { key: 'transfer', icon: <SendOutlined />, label: 'Money Transfer' },
-          { key: 'wallet', icon: <WalletOutlined />, label: 'Wallet' },
+          { key: 'management', icon: <TeamOutlined />, label: 'Management' },
           { key: 'charts', icon: <AreaChartOutlined />, label: 'Charts' }
         ]}
         onSelect={({ key }) => {
           if (key === 'dashboard') navigate('/dashboard');
           if (key === 'transfer') navigate('/transfer');
-          if (key === 'wallet') navigate('/wallet');
+          if (key === 'management') navigate('/management');
           if (key === 'charts') navigate('/charts');
         }}
       />
@@ -50,7 +50,7 @@ function App() {
             <Routes>
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/transfer" element={<TransferMoney />} />
-              <Route path="/wallet" element={<Wallet />} />
+              <Route path="/management" element={<Management />} />
               <Route path="/charts" element={<Charts />} />
               <Route path="*" element={<Dashboard />} />
             </Routes>

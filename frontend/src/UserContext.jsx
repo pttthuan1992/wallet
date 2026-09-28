@@ -8,7 +8,8 @@ const UserContext = createContext({
   user: null,
   wallet: null,
   transfers: [],
-  selectUser: () => {}
+  selectUser: () => {},
+  refresh: () => {}
 });
 
 export const useCurrentUser = () => useContext(UserContext);
@@ -26,13 +27,16 @@ export function UserProvider({ children }) {
   const [transfers, setTransfers] = useState([]);
   const [userId, setUserId] = useState(() => localStorage.getItem('userId') || null);
 
-  useEffect(() => {
+  const refresh = () =>
     Promise.all([getUsers(), getWallets()])
       .then(([nextUsers, nextWallets]) => {
         setUsers(nextUsers);
         setWallets(nextWallets);
       })
       .catch(() => {});
+
+  useEffect(() => {
+    refresh();
   }, []);
 
   const user = users.find((item) => item.id === userId) || users[0] || null;
@@ -54,7 +58,7 @@ export function UserProvider({ children }) {
   };
 
   return (
-    <UserContext.Provider value={{ users, wallets, user, wallet, transfers, selectUser }}>
+    <UserContext.Provider value={{ users, wallets, user, wallet, transfers, selectUser, refresh }}>
       {children}
     </UserContext.Provider>
   );
