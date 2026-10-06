@@ -54,4 +54,8 @@ export async function createTransfer(payload) {
   return response.data;
 }
 
+export async function getCompletedTransferCount() {
+  return (await api.get('/transfers/count')).data.completed;
+}
+
 export default api;

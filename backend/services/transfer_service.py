@@ -3,7 +3,7 @@ import logging
 from typing import List
 from uuid import uuid4
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.constants import FAILED_TO_QUEUE_TRANSFER_EVENT, TRANSFER_AMOUNT_MUST_BE_POSITIVE
@@ -30,16 +30,35 @@ async def get_transfers_service(session: AsyncSession, wallet_id: int) -> List[T
     return result.scalars().all()
 
 
-async def publish_transfer(transfer: TransferRequest) -> None:
-    """Validate and publish a transfer event to RabbitMQ."""
+async def count_completed_transfers_service(session: AsyncSession) -> int:
+    """Return the number of completed transfers."""
+    result = await session.execute(
+        select(func.count()).select_from(Transfer).where(Transfer.status == "completed")
+    )
+    return result.scalar_one()
+
+
+async def publish_transfer(transfer: TransferRequest) -> str:
+    """Validate and publish a transfer event to RabbitMQ; return its transfer_id."""
     if transfer.amount <= 0:
         raise InvalidTransfer(TRANSFER_AMOUNT_MUST_BE_POSITIVE)
     if transfer.from_wallet_id == transfer.to_wallet_id:
         raise SameWalletTransfer()
 
+    async with async_session() as session:
+        from_wallet = await session.get(Wallet, transfer.from_wallet_id)
+        if not from_wallet:
+            raise WalletNotFound(transfer.from_wallet_id)
+        if not await session.get(Wallet, transfer.to_wallet_id):
+            raise WalletNotFound(transfer.to_wallet_id)
+    # ponytail: advisory pre-check, concurrent transfers can still drain the balance; consumer re-checks under lock.
+    if (from_wallet.balance or Decimal("0.00")) < transfer.amount:
+        raise InsufficientBalance()
+
+    transfer_id = str(uuid4())
     producer = await get_producer()
     ok = await producer.publish_transfer_event(
-        transfer_id=str(uuid4()),
+        transfer_id=transfer_id,
         from_wallet_id=transfer.from_wallet_id,
         to_wallet_id=transfer.to_wallet_id,
         amount=float(transfer.amount),
@@ -47,6 +66,7 @@ async def publish_transfer(transfer: TransferRequest) -> None:
     )
     if not ok:
         raise QueueError(FAILED_TO_QUEUE_TRANSFER_EVENT)
+    return transfer_id
 
 
 async def transfer_funds_service(
@@ -68,6 +88,7 @@ async def transfer_funds_service(
         await session.execute(
             select(Wallet)
             .where(Wallet.id.in_([from_wallet_id, to_wallet_id]))
+            .order_by(Wallet.id)  # consistent lock order across workers avoids deadlocks
             .with_for_update()
         )
 

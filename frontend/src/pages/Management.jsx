@@ -2,6 +2,7 @@ import { Form, Input, InputNumber, Select, Tabs } from 'antd';
 import { createUser, createWallet, deleteUsers, deleteWallets, updateUserProfile, updateWallet } from '../api/client';
 import { useCurrentUser, vnd } from '../UserContext';
 import Table from '../components/Table';
+import Testing from './Testing';
 
 function UsersTab() {
   const { users, refresh } = useCurrentUser();
@@ -96,7 +97,8 @@ function Management() {
       defaultActiveKey="users"
       items={[
         { key: 'users', label: 'Users', children: <UsersTab /> },
-        { key: 'wallets', label: 'Wallets', children: <WalletsTab /> }
+        { key: 'wallets', label: 'Wallets', children: <WalletsTab /> },
+        { key: 'testing', label: 'Testing', children: <Testing /> }
       ]}
     />
   );
