@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button, Card, Form, message, Modal, Popconfirm, Space, Table as AntTable } from 'antd';
+import { GetErrorMessage } from '../utils/messageUtils';
 
 function toggleSelection(selectedIds, setSelectedIds, id) {
   setSelectedIds(
@@ -38,7 +39,7 @@ function Table({ title, items, columns, renderFields, onAdd, onEdit, onDelete })
       message.success('Saved successfully.');
       setEditing(null);
     } catch (error) {
-      message.error(error?.response?.data?.detail || 'Failed to save.');
+      message.error(GetErrorMessage(error, 'Failed to save.'));
     } finally {
       setSaving(false);
     }
@@ -50,7 +51,7 @@ function Table({ title, items, columns, renderFields, onAdd, onEdit, onDelete })
       message.success('Deleted successfully.');
       setSelectedIds([]);
     } catch (error) {
-      message.error('Failed to delete.');
+      message.error(GetErrorMessage(error, 'Failed to delete.'));
     }
   };
 

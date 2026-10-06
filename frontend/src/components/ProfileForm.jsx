@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button, Form, Input, message, Spin } from 'antd';
 import { getUserProfile, updateUserProfile } from '../api/client';
+import { GetErrorMessage } from '../utils/messageUtils';
 import { useCurrentUser } from '../UserContext';
 
 function ProfileForm() {
@@ -17,7 +18,7 @@ function ProfileForm() {
         const profile = await getUserProfile(userId);
         form.setFieldsValue(profile);
       } catch (error) {
-        message.error('Unable to load user profile.');
+        message.error(GetErrorMessage(error, 'Unable to load user profile.'));
       } finally {
         setLoading(false);
       }
@@ -31,7 +32,7 @@ function ProfileForm() {
       await updateUserProfile(userId, values);
       message.success('Profile updated successfully.');
     } catch (error) {
-      message.error('Failed to save profile.');
+      message.error(GetErrorMessage(error, 'Failed to save profile.'));
     } finally {
       setSaving(false);
     }

@@ -3,6 +3,7 @@ import { Button, Form, Input, InputNumber, message } from 'antd';
 import { useEffect, useState } from 'react';
 
 import { createTransfer } from '../api/client';
+import { GetErrorMessage } from '../utils/messageUtils';
 
 function TransferForm({ fromWalletId, selectedRecipient, walletIdByUser = {}, onTransferComplete }) {
   const [loading, setLoading] = useState(false);
@@ -43,7 +44,7 @@ function TransferForm({ fromWalletId, selectedRecipient, walletIdByUser = {}, on
       });
       form.resetFields(['amount', 'note']);
     } catch (error) {
-      message.error(error?.response?.data?.detail || 'Unable to submit transfer.');
+      message.error(GetErrorMessage(error, 'Unable to submit transfer.'));
     } finally {
       setLoading(false);
     }
