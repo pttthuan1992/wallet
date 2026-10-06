@@ -35,11 +35,7 @@ async def read_wallet(wallet_id: int, db: AsyncSession = Depends(get_db)):
 @router.post("/wallet", status_code=status.HTTP_201_CREATED)
 async def create_wallet_endpoint(wallet: WalletCreate):
     """Publish a wallet create event for the provided wallet payload."""
-    await publish_create_wallet(
-        wallet_id=wallet.user_id,
-        user_id=wallet.user_id,
-        balance=wallet.balance,
-    )
+    await publish_create_wallet(user_id=wallet.user_id, balance=wallet.balance)
     return {"message": f"Wallet for user {wallet.user_id} created successfully!"}
 
 
