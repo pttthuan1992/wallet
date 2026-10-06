@@ -17,7 +17,7 @@ from services.transfer_service import transfer_funds_service
 from services.user_service import (create_user_service,
                                     delete_user_service,
                                     update_user_service)
-from services.wallet_service import create_wallet_service, delete_wallets_service, update_wallet_service
+from services.wallet_service import create_wallet_service, delete_wallet_service, update_wallet_service
 from messaging.queue_config import declare_topology
 
 
@@ -72,7 +72,6 @@ class WalletEventHandler(MessageHandler):
 
             if event_type == "created":
                 await create_wallet_service(
-                    wallet_id=wallet_id,
                     user_id=data.get("user_id"),
                     balance=data.get("balance"),
                 )
@@ -81,7 +80,7 @@ class WalletEventHandler(MessageHandler):
                     wallet_id=wallet_id, balance=data.get("balance")
                 )
             elif event_type == "deleted":
-                await delete_wallets_service(wallet_id=wallet_id)
+                await delete_wallet_service(wallet_id=wallet_id)
             return True
         except Exception as e:
             logger.error(f"Error processing wallet event: {e}")
@@ -103,13 +102,12 @@ class TransferEventHandler(MessageHandler):
                 f"Processing transfer {transfer_id}: "
                 f"{from_wallet_id} -> {to_wallet_id}, Amount: {amount}, Status: {status}"
             )
-            await transfer_funds_service(
+            return await transfer_funds_service(
                 from_wallet_id=from_wallet_id,
                 to_wallet_id=to_wallet_id,
                 amount=Decimal(str(amount)),
                 transfer_id=transfer_id,
             )
-            return True
         except Exception as e:
             logger.error(f"Error processing transfer event: {e}")
             return False
@@ -120,7 +118,7 @@ class RabbitMQConsumer:
 
     def __init__(
         self,
-        host: str = "localhost",
+        host: str = os.getenv("RABBITMQ_HOST", "localhost"),
         port: int = 5672,
         username: str = "guest",
         password: str = "guest",

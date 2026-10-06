@@ -1,0 +1,106 @@
+- generic [ref=e3]:
+  - complementary [ref=e4]:
+    - generic [ref=e5]:
+      - heading "Finance" [level=4] [ref=e7]
+      - menu [ref=e8]:
+        - menuitem "dashboard Dashboard" [ref=e9] [cursor=pointer]:
+          - img "dashboard" [ref=e10]
+          - generic [ref=e13]: Dashboard
+        - menuitem "send Money Transfer" [ref=e14] [cursor=pointer]:
+          - img "send" [ref=e15]
+          - generic [ref=e18]: Money Transfer
+        - menuitem "team Management" [ref=e19] [cursor=pointer]:
+          - img "team" [ref=e20]
+          - generic [ref=e23]: Management
+        - menuitem "area-chart Charts" [ref=e24] [cursor=pointer]:
+          - img "area-chart" [ref=e25]
+          - generic [ref=e28]: Charts
+  - generic [ref=e29]:
+    - banner [ref=e30]:
+      - heading "Wallet Dashboard" [level=4] [ref=e31]
+      - generic [ref=e32]:
+        - generic [ref=e34]:
+          - button "View notifications" [ref=e35] [cursor=pointer]:
+            - img "bell" [ref=e37]
+          - superscript [ref=e40]:
+            - generic [ref=e41]: "2"
+        - button "Open profile menu" [ref=e44] [cursor=pointer]:
+          - img "user" [ref=e46]
+          - generic [ref=e49]: user1
+          - img "down" [ref=e50]
+    - main [ref=e53]:
+      - generic [ref=e55]:
+        - tablist [ref=e56]:
+          - generic [ref=e58]:
+            - tab "Users" [ref=e60] [cursor=pointer]
+            - tab "Wallets" [ref=e62] [cursor=pointer]
+            - tab "Testing" [active] [selected] [ref=e64] [cursor=pointer]
+        - tabpanel "Testing" [ref=e111]:
+          - generic [ref=e112]:
+            - generic [ref=e113]: Transfer load test
+            - generic [ref=e117]:
+              - generic [ref=e119]:
+                - generic [ref=e120]: Number of requests
+                - generic [ref=e124] [cursor=pointer]:
+                  - combobox [ref=e126]
+                  - generic "100" [ref=e127]
+                - button "Perform" [ref=e129] [cursor=pointer]
+              - table [ref=e138]:
+                - rowgroup [ref=e139]:
+                  - row [ref=e140]:
+                    - columnheader "User" [ref=e141]
+                    - columnheader "Current balance" [ref=e142]
+                    - columnheader "Expected balance" [ref=e143]
+                    - columnheader "Passed" [ref=e144]
+                - rowgroup [ref=e145]:
+                  - row [ref=e146]:
+                    - cell "user1" [ref=e147]
+                    - cell "86.772.000 ₫" [ref=e148]
+                    - cell "86.181.476 ₫" [ref=e149]
+                    - cell "-" [ref=e150]
+                  - row [ref=e151]:
+                    - cell "user2" [ref=e152]
+                    - cell "76.096.000 ₫" [ref=e153]
+                    - cell "75.277.562 ₫" [ref=e154]
+                    - cell "-" [ref=e155]
+                  - row [ref=e156]:
+                    - cell "user3" [ref=e157]
+                    - cell "55.297.000 ₫" [ref=e158]
+                    - cell "54.906.386 ₫" [ref=e159]
+                    - cell "-" [ref=e160]
+                  - row [ref=e161]:
+                    - cell "user4" [ref=e162]
+                    - cell "53.000.000 ₫" [ref=e163]
+                    - cell "53.520.586 ₫" [ref=e164]
+                    - cell "-" [ref=e165]
+                  - row [ref=e166]:
+                    - cell "user5" [ref=e167]
+                    - cell "42.000.000 ₫" [ref=e168]
+                    - cell "42.683.503 ₫" [ref=e169]
+                    - cell "-" [ref=e170]
+                  - row [ref=e171]:
+                    - cell "user6" [ref=e172]
+                    - cell "92.000.000 ₫" [ref=e173]
+                    - cell "89.897.711 ₫" [ref=e174]
+                    - cell "-" [ref=e175]
+                  - row [ref=e176]:
+                    - cell "user7" [ref=e177]
+                    - cell "87.835.000 ₫" [ref=e178]
+                    - cell "87.399.008 ₫" [ref=e179]
+                    - cell "-" [ref=e180]
+                  - row [ref=e181]:
+                    - cell "user8" [ref=e182]
+                    - cell "70.000.000 ₫" [ref=e183]
+                    - cell "70.776.158 ₫" [ref=e184]
+                    - cell "-" [ref=e185]
+                  - row [ref=e186]:
+                    - cell "user9" [ref=e187]
+                    - cell "59.000.000 ₫" [ref=e188]
+                    - cell "60.507.149 ₫" [ref=e189]
+                    - cell "-" [ref=e190]
+                  - row [ref=e191]:
+                    - cell "user10" [ref=e192]
+                    - cell "48.000.000 ₫" [ref=e193]
+                    - cell "48.850.461 ₫" [ref=e194]
+                    - cell "-" [ref=e195]
+    - contentinfo [ref=e110]: Wallet App ©2026

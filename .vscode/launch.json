@@ -6,7 +6,7 @@
       "request": "launch",
       "type": "chrome",
       "url": "http://localhost:4173",
-      "webRoot": "${workspaceFolder}/frontend/src"
+      "webRoot": "${workspaceFolder}/frontend"
     },
     {
       "name": "Debug uvicorn",

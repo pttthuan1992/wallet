@@ -1,0 +1,61 @@
+- generic [ref=e3]:
+  - complementary [ref=e4]:
+    - generic [ref=e5]:
+      - heading "Finance" [level=4] [ref=e7]
+      - menu [ref=e8]:
+        - menuitem "dashboard Dashboard" [ref=e9] [cursor=pointer]:
+          - img "dashboard" [ref=e10]
+          - generic [ref=e13]: Dashboard
+        - menuitem "send Money Transfer" [ref=e14] [cursor=pointer]:
+          - img "send" [ref=e15]
+          - generic [ref=e18]: Money Transfer
+        - menuitem "team Management" [ref=e19] [cursor=pointer]:
+          - img "team" [ref=e20]
+          - generic [ref=e23]: Management
+        - menuitem "area-chart Charts" [ref=e24] [cursor=pointer]:
+          - img "area-chart" [ref=e25]
+          - generic [ref=e28]: Charts
+  - generic [ref=e29]:
+    - banner [ref=e30]:
+      - heading "Wallet Dashboard" [level=4] [ref=e31]
+      - generic [ref=e32]:
+        - generic [ref=e34]:
+          - button "View notifications" [ref=e35] [cursor=pointer]:
+            - img "bell" [ref=e37]
+          - superscript [ref=e40]:
+            - generic [ref=e41]: "2"
+        - button "Open profile menu" [ref=e44] [cursor=pointer]:
+          - img "user" [ref=e46]
+          - generic [ref=e49]: Select user
+          - img "down" [ref=e50]
+    - main [ref=e53]:
+      - generic [ref=e55]:
+        - tablist [ref=e56]:
+          - generic [ref=e58]:
+            - tab "Users" [selected] [ref=e60] [cursor=pointer]
+            - tab "Wallets" [ref=e62] [cursor=pointer]
+            - tab "Testing" [ref=e64] [cursor=pointer]
+        - tabpanel "Users" [ref=e67]:
+          - generic [ref=e68]:
+            - generic [ref=e70]:
+              - generic [ref=e71]: Users
+              - generic [ref=e73]:
+                - button "Add" [ref=e75] [cursor=pointer]
+                - button "Edit" [disabled] [ref=e78]
+                - button "Delete" [disabled] [ref=e80]
+            - table [ref=e88]:
+              - rowgroup [ref=e91]:
+                - row [ref=e92]:
+                  - columnheader [ref=e93]:
+                    - generic [ref=e95]:
+                      - generic:
+                        - checkbox "Select all" [disabled]
+                  - columnheader "ID" [ref=e96]
+                  - columnheader "Name" [ref=e97]
+              - rowgroup [ref=e98]:
+                - row [ref=e99]:
+                  - cell "No data No data" [ref=e100]:
+                    - generic [ref=e101]:
+                      - img "No data" [ref=e103]
+                      - generic [ref=e109]: No data
+    - contentinfo [ref=e110]: Wallet App ©2026

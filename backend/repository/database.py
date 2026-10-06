@@ -1,10 +1,11 @@
 # database.py
+import os
 from typing import AsyncGenerator
 
 from sqlalchemy.ext.asyncio import (AsyncSession, async_sessionmaker,
                                     create_async_engine)
 
-DATABASE_URL_ASYNC = "postgresql+asyncpg://postgres:ThuanPhan_92@localhost:5432/wallet"
+DATABASE_URL_ASYNC = os.getenv("DATABASE_URL", "postgresql+asyncpg://postgres:W%40llet2026@localhost:5432/wallet")
 
 
 engine_async = create_async_engine(

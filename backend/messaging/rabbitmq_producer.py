@@ -1,3 +1,4 @@
+import os
 import json
 import logging
 from typing import Any, Dict, Optional
@@ -18,7 +19,7 @@ class RabbitMQProducer:
 
     def __init__(
         self,
-        host: str = "localhost",
+        host: str = os.getenv("RABBITMQ_HOST", "localhost"),
         port: int = 5672,
         username: str = "guest",
         password: str = "guest",
@@ -210,7 +211,7 @@ _producer: Optional[RabbitMQProducer] = None
 
 
 async def get_producer(
-    host: str = "localhost",
+    host: str = os.getenv("RABBITMQ_HOST", "localhost"),
     port: int = 5672,
     username: str = "guest",
     password: str = "guest",

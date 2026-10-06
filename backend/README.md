@@ -18,6 +18,7 @@ workers
 load balancer
 rate limiting/backpressure
 monitoring
-
 Circruit break
 fraud detection
+
+# applies
