@@ -4,7 +4,6 @@ import logging
 import os
 import sys
 from abc import ABC, abstractmethod
-from decimal import Decimal
 from functools import partial
 
 import aio_pika
@@ -13,7 +12,6 @@ from aio_pika.abc import AbstractIncomingMessage
 # Ensure the app root is on sys.path so `services` is importable when this
 # script is run directly (e.g. `python messaging/rabbitmq_consumer.py`).
 # sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from services.transfer_service import transfer_funds_service
 from services.user_service import (create_user_service,
                                     delete_user_service,
                                     update_user_service)
@@ -84,32 +82,6 @@ class WalletEventHandler(MessageHandler):
             return True
         except Exception as e:
             logger.error(f"Error processing wallet event: {e}")
-            return False
-
-
-class TransferEventHandler(MessageHandler):
-    """Handler for transfer events."""
-
-    async def handle(self, message: dict) -> bool:
-        """Process transfer events and execute fund transfers between wallets."""
-        try:
-            transfer_id = message.get("transfer_id")
-            from_wallet_id = message.get("from_wallet_id")
-            to_wallet_id = message.get("to_wallet_id")
-            amount = message.get("amount")
-            status = message.get("status")
-            logger.info(
-                f"Processing transfer {transfer_id}: "
-                f"{from_wallet_id} -> {to_wallet_id}, Amount: {amount}, Status: {status}"
-            )
-            return await transfer_funds_service(
-                from_wallet_id=from_wallet_id,
-                to_wallet_id=to_wallet_id,
-                amount=Decimal(str(amount)),
-                transfer_id=transfer_id,
-            )
-        except Exception as e:
-            logger.error(f"Error processing transfer event: {e}")
             return False
 
 
@@ -216,11 +188,10 @@ async def main() -> None:
     )
     consumer.register_handler("user_events", UserEventHandler())
     consumer.register_handler("wallet_events", WalletEventHandler())
-    consumer.register_handler("transfer_events", TransferEventHandler())
 
     try:
         await consumer.start_consuming(
-            queue_names=["user_events", "wallet_events", "transfer_events"],
+            queue_names=["user_events", "wallet_events"],
             prefetch_count=1,
         )
     finally:

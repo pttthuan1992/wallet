@@ -22,3 +22,4 @@ Circruit break
 fraud detection
 
 # applies
+idempotency

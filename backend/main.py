@@ -9,7 +9,7 @@ from routers.transfers import router as transfers_router
 from routers.users import router as users_router
 from routers.wallets import router as wallets_router
 from messaging.rabbitmq_producer import close_producer, get_producer
-from messaging.rabbitmq_consumer import RabbitMQConsumer, UserEventHandler, WalletEventHandler, TransferEventHandler
+from messaging.rabbitmq_consumer import RabbitMQConsumer, UserEventHandler, WalletEventHandler
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("uvicorn.error")
 
@@ -28,8 +28,7 @@ async def run_consumer():
     consumer = RabbitMQConsumer()
     consumer.register_handler("user_events", UserEventHandler())
     consumer.register_handler("wallet_events", WalletEventHandler())
-    consumer.register_handler("transfer_events", TransferEventHandler())
-    await consumer.start_consuming(["user_events", "wallet_events", "transfer_events"])
+    await consumer.start_consuming(["user_events", "wallet_events"])
 
 @app.on_event("startup")
 async def startup_event():

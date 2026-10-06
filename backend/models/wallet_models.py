@@ -41,6 +41,7 @@ class TransferRequest(BaseModel):
     from_wallet_id: int
     to_wallet_id: int
     amount: Decimal = Field(..., max_digits=15, decimal_places=2, ge=0)
+    transfer_id: str | None = Field(None, min_length=1, max_length=255)  # client idempotency key
 
 
 class TransferResult(BaseModel):

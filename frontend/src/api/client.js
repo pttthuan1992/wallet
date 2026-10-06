@@ -50,12 +50,13 @@ export async function updateUserProfile(userId, payload) {
 }
 
 export async function createTransfer(payload) {
-  const response = await api.post('/transfer', payload);
-  return response.data;
-}
-
-export async function getCompletedTransferCount() {
-  return (await api.get('/transfers/count')).data.completed;
+  const body = { transfer_id: crypto.randomUUID(), ...payload };
+  try {
+    return (await api.post('/transfer', body)).data;
+  } catch (error) {
+    if (error.response) throw error; // server answered (4xx/5xx): don't retry
+    return (await api.post('/transfer', body)).data; // no answer: safe to retry with the same id
+  }
 }
 
 export default api;

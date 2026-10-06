@@ -35,7 +35,7 @@ function TransferForm({ fromWalletId, selectedRecipient, walletIdByUser = {}, on
         to_wallet_id: toWalletId,
         amount: values.amount,
       });
-      message.success('Transfer request submitted successfully');
+      message.success('Transfer completed successfully');
       onTransferComplete({
         recipient: values.recipientName,
         accountNumber: values.accountNumber,

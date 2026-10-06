@@ -1,7 +1,7 @@
 import { CheckCircleFilled, CloseCircleFilled } from '@ant-design/icons';
 import { Alert, Button, Card, Progress, Select, Space, Table, Typography, message } from 'antd';
 import { useEffect, useState } from 'react';
-import { createTransfer, getCompletedTransferCount, getWallets } from '../api/client';
+import { createTransfer, getWallets } from '../api/client';
 import { useCurrentUser, vnd } from '../UserContext';
 import { GetErrorMessage } from '../utils/messageUtils';
 import { buildTransferPlan } from '../utils/transferPlan';
@@ -9,8 +9,6 @@ import { buildTransferPlan } from '../utils/transferPlan';
 const COUNTS = [100, 1000, 10000, 100000, 1000000];
 const CONCURRENCY = 20;
 const POLL_MS = 1000;
-// ponytail: if some transfers dead-letter, "done" falls back to ~10s with no balance/count change.
-const SETTLE_POLLS = 10;
 
 const toCents = (balance) => Math.round(Number(balance) * 100);
 const centsMap = (wallets) => Object.fromEntries(wallets.map((w) => [w.id, toCents(w.balance)]));
@@ -25,7 +23,6 @@ function Testing() {
   const [phase, setPhase] = useState('idle');
   const [sent, setSent] = useState(0);
   const [failed, setFailed] = useState(0);
-  const [completed, setCompleted] = useState(0);
 
   const prepare = async (n) => {
     const wallets = await getWallets();
@@ -43,12 +40,10 @@ function Testing() {
   const perform = async () => {
     setSent(0);
     setFailed(0);
-    setCompleted(0);
-    setPhase('sending');
+    setPhase('running');
     try {
       // Re-plan from fresh balances if the shown plan was already executed.
       const { wallets, plan } = passed ? await prepare(count) : snapshot;
-      const baseline = await getCompletedTransferCount();
       let next = 0;
       let done = 0;
       let errors = 0;
@@ -74,42 +69,20 @@ function Testing() {
         }
       };
 
-      const poll = async () => {
-        let last = '';
-        let stable = 0;
-        let latest = centsMap(wallets);
-        for (;;) {
+      const pollBalances = async () => {
+        while (sending) {
           await sleep(POLL_MS);
-          let finished;
-          try {
-            const [nextWallets, count] = await Promise.all([getWallets(), getCompletedTransferCount()]);
-            latest = centsMap(nextWallets);
-            finished = count - baseline;
-          } catch {
-            continue;
-          }
-          setCurrent(latest);
-          setCompleted(finished);
-          if (sending) continue;
-          if (finished >= done - errors) {
-            // Transfer row and balances commit together, so a read after the count is complete is final.
-            latest = centsMap(await getWallets());
-            setCurrent(latest);
-            return latest;
-          }
-          const key = `${finished}|${JSON.stringify(latest)}`;
-          stable = key === last ? stable + 1 : 0;
-          last = key;
-          if (stable >= SETTLE_POLLS) return latest;
+          if (sending) setCurrent(centsMap(await getWallets().catch(() => wallets)));
         }
       };
 
-      const polling = poll();
+      const polling = pollBalances();
       await Promise.all(Array.from({ length: CONCURRENCY }, worker));
       sending = false;
-      setPhase('settling');
-      const latest = await polling;
-
+      await polling;
+      // Every 200 means committed, so this read is final.
+      const latest = centsMap(await getWallets());
+      setCurrent(latest);
       setPassed(Object.fromEntries(wallets.map((w, i) => [w.id, latest[w.id] === plan.expected[i]])));
       refresh();
     } catch (error) {
@@ -153,9 +126,7 @@ function Testing() {
           <div>
             <Progress percent={Math.floor((sent / (plan.size || 1)) * 100)} />
             <Typography.Text type="secondary">
-              Sent {sent.toLocaleString()} / {plan.size.toLocaleString()}, rejected {failed.toLocaleString()} · Completed{' '}
-              {completed.toLocaleString()} / {(sent - failed).toLocaleString()}
-              {phase === 'settling' && ' — waiting for the queue to finish…'}
+              Completed {(sent - failed).toLocaleString()} / {plan.size.toLocaleString()}, failed {failed.toLocaleString()}
             </Typography.Text>
           </div>
         )}

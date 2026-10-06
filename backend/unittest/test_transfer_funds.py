@@ -1,30 +1,104 @@
-import unittest
+﻿import unittest
 from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from models.wallet_models import Transfer, Wallet
+from fastapi import HTTPException
+from sqlalchemy.exc import IntegrityError
+
+from errors.exceptions import InsufficientBalance
+from models.wallet_models import Transfer, TransferRequest, Wallet
 from services.transfer_service import transfer_funds_service
 
 
+def request(amount, transfer_id=None):
+    return TransferRequest(from_wallet_id=1, to_wallet_id=2, amount=Decimal(amount), transfer_id=transfer_id)
+
+
 class TransferFundsTests(unittest.IsolatedAsyncioTestCase):
-    async def test_saves_history_row_with_balances(self):
-        wallets = {1: Wallet(id=1, user_id="1", balance=Decimal("100")),
-                   2: Wallet(id=2, user_id="2", balance=Decimal("0"))}
-        session = AsyncMock()
-        session.add = MagicMock()
-        session.execute.return_value = MagicMock(scalar_one_or_none=MagicMock(return_value=None))
-        session.get.side_effect = lambda model, wid: wallets[wid]
+    def setUp(self):
+        self.wallets = {1: Wallet(id=1, user_id="1", balance=Decimal("100")),
+                        2: Wallet(id=2, user_id="2", balance=Decimal("0"))}
+        self.session = AsyncMock()
+        self.session.add = MagicMock()
+        self.session.execute.return_value = MagicMock(scalar_one_or_none=MagicMock(return_value=None))
+        self.session.get.side_effect = lambda model, wid: self.wallets[wid]
         factory = MagicMock()
-        factory.return_value.__aenter__.return_value = session
+        factory.return_value.__aenter__.return_value = self.session
+        self.producer = MagicMock(publish_message=AsyncMock(return_value=True))
+        for p in (patch("services.transfer_service.async_session", factory),
+                  patch("services.transfer_service.get_producer", AsyncMock(return_value=self.producer))):
+            p.start()
+            self.addCleanup(p.stop)
 
-        with patch("services.transfer_service.async_session", factory):
-            ok = await transfer_funds_service(1, 2, Decimal("30"), "t1")
+    async def test_saves_history_row_and_returns_id(self):
+        transfer_id = await transfer_funds_service(request("30"))
 
-        self.assertTrue(ok)
-        saved = session.add.call_args.args[0]
+        saved = self.session.add.call_args.args[0]
         self.assertIsInstance(saved, Transfer)
-        self.assertEqual((saved.transfer_id, saved.amount, saved.status), ("t1", Decimal("30"), "completed"))
-        self.assertEqual((wallets[1].balance, wallets[2].balance), (Decimal("70"), Decimal("30")))
+        self.assertEqual((saved.transfer_id, saved.amount, saved.status), (transfer_id, Decimal("30"), "completed"))
+        self.assertEqual((self.wallets[1].balance, self.wallets[2].balance), (Decimal("70"), Decimal("30")))
+        self.producer.publish_message.assert_not_awaited()
+
+    async def test_known_error_raises_without_saving_or_dlq(self):
+        with self.assertRaises(InsufficientBalance):
+            await transfer_funds_service(request("100.01"))
+
+        self.session.add.assert_not_called()
+        self.session.commit.assert_not_awaited()
+        self.producer.publish_message.assert_not_awaited()
+
+    async def test_rejects_non_positive_amount(self):
+        with self.assertRaises(HTTPException) as context:
+            await transfer_funds_service(request("0.00"))
+
+        self.assertEqual(context.exception.status_code, 400)
+
+    async def test_commit_failure_goes_to_dlq_and_hides_db_error(self):
+        self.session.commit.side_effect = ConnectionError("password=secret db down")
+
+        with self.assertLogs("services.transfer_service", "ERROR") as logs:
+            with self.assertRaises(HTTPException) as context:
+                await transfer_funds_service(request("30"))
+
+        queue, body = self.producer.publish_message.await_args.args
+        self.assertEqual(queue, "transfers.dlq")
+        self.assertEqual((body["from_wallet_id"], body["to_wallet_id"], body["amount"]), (1, 2, "30"))
+        self.assertEqual(context.exception.status_code, 500)
+        self.assertIn(body["transfer_id"], context.exception.detail)
+        self.assertIn("queued for retry", context.exception.detail)
+        self.assertNotIn("secret", context.exception.detail)
+        self.assertIn("secret", "\n".join(logs.output))
+        self.session.rollback.assert_awaited_once()
+
+    async def test_reports_not_saved_when_dlq_publish_fails(self):
+        self.session.commit.side_effect = RuntimeError("boom")
+        self.producer.publish_message.return_value = False
+
+        with self.assertLogs("services.transfer_service", "ERROR"):
+            with self.assertRaises(HTTPException) as context:
+                await transfer_funds_service(request("30"))
+
+        self.assertIn("not saved", context.exception.detail)
+
+    async def test_uses_client_transfer_id(self):
+        self.assertEqual(await transfer_funds_service(request("30", "client-1")), "client-1")
+        self.assertEqual(self.session.add.call_args.args[0].transfer_id, "client-1")
+
+    async def test_existing_transfer_id_is_not_applied_again(self):
+        self.session.execute.return_value.scalar_one_or_none.return_value = MagicMock()
+
+        self.assertEqual(await transfer_funds_service(request("30", "client-1")), "client-1")
+        self.session.add.assert_not_called()
+        self.assertEqual(self.wallets[1].balance, Decimal("100"))
+
+    async def test_concurrent_duplicate_returns_id_without_dlq(self):
+        self.session.commit.side_effect = IntegrityError(
+            "INSERT", {}, Exception('duplicate key value violates unique constraint "ix_transfers_transfer_id"')
+        )
+
+        self.assertEqual(await transfer_funds_service(request("30", "client-1")), "client-1")
+        self.session.rollback.assert_awaited_once()
+        self.producer.publish_message.assert_not_awaited()
 
 
 if __name__ == "__main__":

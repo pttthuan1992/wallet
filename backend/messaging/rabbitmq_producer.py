@@ -175,36 +175,6 @@ class RabbitMQProducer:
         }
         return await self.publish_message("wallet_events", message)
 
-    async def publish_transfer_event(
-        self,
-        transfer_id: int,
-        from_wallet_id: int,
-        to_wallet_id: int,
-        amount: float,
-        status: str,
-    ) -> bool:
-        """
-        Publish a transfer event.
-
-        Args:
-            transfer_id: Transfer ID
-            from_wallet_id: Source wallet ID
-            to_wallet_id: Destination wallet ID
-            amount: Transfer amount
-            status: Transfer status (pending, completed, failed)
-
-        Returns:
-            True if published successfully, False otherwise
-        """
-        message = {
-            "transfer_id": transfer_id,
-            "from_wallet_id": from_wallet_id,
-            "to_wallet_id": to_wallet_id,
-            "amount": amount,
-            "status": status,
-        }
-        return await self.publish_message("transfer_events", message)
-
 
 # Global producer instance
 _producer: Optional[RabbitMQProducer] = None

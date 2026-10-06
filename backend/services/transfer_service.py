@@ -3,11 +3,13 @@ import logging
 from typing import List
 from uuid import uuid4
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.constants import FAILED_TO_QUEUE_TRANSFER_EVENT, TRANSFER_AMOUNT_MUST_BE_POSITIVE
-from errors.exceptions import InsufficientBalance, InvalidTransfer, QueueError, SameWalletTransfer, WalletNotFound
+from constants.constants import TRANSFER_AMOUNT_MUST_BE_POSITIVE
+from errors.exceptions import AppException, InsufficientBalance, InvalidTransfer, SameWalletTransfer, WalletNotFound
+from messaging.queue_config import TRANSFER_DLQ
 from messaging.rabbitmq_producer import get_producer
 from models.wallet_models import Transfer, TransferRequest, Wallet
 from repository.database import async_session
@@ -30,49 +32,42 @@ async def get_transfers_service(session: AsyncSession, wallet_id: int) -> List[T
     return result.scalars().all()
 
 
-async def count_completed_transfers_service(session: AsyncSession) -> int:
-    """Return the number of completed transfers."""
-    result = await session.execute(
-        select(func.count()).select_from(Transfer).where(Transfer.status == "completed")
-    )
-    return result.scalar_one()
+# async def execute_transfer(transfer: TransferRequest) -> str:
+#     """Apply a transfer synchronously. Known errors raise 4xx; unexpected failures go to the DLQ and raise 500."""
+#     transfer_id = str(uuid4())
+#     try:
+#         if await transfer_funds_service(
+#             transfer.from_wallet_id, transfer.to_wallet_id, transfer.amount, transfer_id
+#         ):
+#             return transfer_id
+#         error = "commit failed"
+#     except AppException:
+#         raise
+#     except Exception as e:
+#         logger.exception(f"Transfer {transfer_id} failed unexpectedly")
+#         error = repr(e)
 
-
-async def publish_transfer(transfer: TransferRequest) -> str:
-    """Validate and publish a transfer event to RabbitMQ; return its transfer_id."""
-    if transfer.amount <= 0:
-        raise InvalidTransfer(TRANSFER_AMOUNT_MUST_BE_POSITIVE)
-    if transfer.from_wallet_id == transfer.to_wallet_id:
-        raise SameWalletTransfer()
-
-    async with async_session() as session:
-        from_wallet = await session.get(Wallet, transfer.from_wallet_id)
-        if not from_wallet:
-            raise WalletNotFound(transfer.from_wallet_id)
-        if not await session.get(Wallet, transfer.to_wallet_id):
-            raise WalletNotFound(transfer.to_wallet_id)
-    # ponytail: advisory pre-check, concurrent transfers can still drain the balance; consumer re-checks under lock.
-    if (from_wallet.balance or Decimal("0.00")) < transfer.amount:
-        raise InsufficientBalance()
-
-    transfer_id = str(uuid4())
-    producer = await get_producer()
-    ok = await producer.publish_transfer_event(
-        transfer_id=transfer_id,
-        from_wallet_id=transfer.from_wallet_id,
-        to_wallet_id=transfer.to_wallet_id,
-        amount=float(transfer.amount),
-        status="pending",
-    )
-    if not ok:
-        raise QueueError(FAILED_TO_QUEUE_TRANSFER_EVENT)
-    return transfer_id
+#     parked = await (await get_producer()).publish_message(TRANSFER_DLQ, {
+#         "transfer_id": transfer_id,
+#         "from_wallet_id": transfer.from_wallet_id,
+#         "to_wallet_id": transfer.to_wallet_id,
+#         "amount": str(transfer.amount),
+#         "error": error,
+#     })
+#     raise AppException(
+#         f"Transfer {transfer_id} failed; " + ("queued for retry" if parked else "not saved")
+#     )
 
 
 async def transfer_funds_service(
-    from_wallet_id: int, to_wallet_id: int, amount: Decimal, transfer_id: str
-) -> bool:
+    transfer: TransferRequest
+) -> str:
     """Execute a funds transfer between wallets while enforcing idempotency and balance checks."""
+    from_wallet_id = transfer.from_wallet_id
+    to_wallet_id = transfer.to_wallet_id
+    amount = transfer.amount
+    transfer_id = transfer.transfer_id or str(uuid4())
+
     if amount <= 0:
         raise InvalidTransfer(TRANSFER_AMOUNT_MUST_BE_POSITIVE)
 
@@ -82,7 +77,7 @@ async def transfer_funds_service(
         )
         if existing_transfer.scalar_one_or_none():
             logger.warning(f"Transfer {transfer_id} already processed, skipping")
-            return True
+            return transfer_id
     
     async with async_session() as session:
         await session.execute(
@@ -122,11 +117,17 @@ async def transfer_funds_service(
         )
         try:
             await session.commit()
-            await session.refresh(from_wallet)
-            await session.refresh(to_wallet)
         except Exception as e:
             await session.rollback()
-            logger.warning(f"Failed updating wallets from event: {e}")
-            return False
+            # A concurrent request with the same transfer_id won the race and already committed.
+            if isinstance(e, IntegrityError) and "ix_transfers_transfer_id" in str(e):
+                logger.warning(f"Transfer {transfer_id} already processed concurrently, skipping")
+                return transfer_id
+            logger.exception(f"Transfer {transfer_id} failed to commit")
+            parked = await (await get_producer()).publish_message(TRANSFER_DLQ, {
+                "transfer_id": transfer_id, "from_wallet_id": from_wallet_id,
+                "to_wallet_id": to_wallet_id, "amount": str(amount), "error": repr(e),
+            })
+            raise AppException(f"Transfer {transfer_id} failed; " + ("queued for retry" if parked else "not saved"))
 
-    return True
+    return transfer_id

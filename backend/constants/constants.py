@@ -24,4 +24,3 @@ FAILED_TO_QUEUE_DELETE_EVENT_FOR_USER = "Failed to queue delete event for user {
 FAILED_TO_QUEUE_CREATE_WALLET_EVENT = "Failed to queue create wallet event for user {user_id}"
 FAILED_TO_QUEUE_UPDATE_EVENT_FOR_WALLET = "Failed to queue update event for wallet {wallet_id}"
 FAILED_TO_QUEUE_DELETE_EVENT_FOR_WALLET = "Failed to queue delete event for wallet {wallet_id}"
-FAILED_TO_QUEUE_TRANSFER_EVENT = "Failed to queue transfer event"

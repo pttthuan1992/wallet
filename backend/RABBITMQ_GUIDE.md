@@ -8,7 +8,7 @@ The RabbitMQ producer has been implemented in `services/rabbitmq_producer.py` an
 
 - **Connection Management**: Handles RabbitMQ connections with automatic reconnection attempts
 - **Message Publishing**: JSON-encoded messages with delivery guarantees
-- **Event Types**: Specialized methods for user, wallet, and transfer events
+- **Event Types**: Specialized methods for user and wallet events
 - **Singleton Pattern**: Global producer instance for efficient resource usage
 - **Error Handling**: Comprehensive logging and exception handling
 
@@ -85,18 +85,7 @@ producer.publish_wallet_event(
 )
 ```
 
-#### `publish_transfer_event(transfer_id, from_wallet_id, to_wallet_id, amount, status)`
-Publish transfer events.
-
-```python
-producer.publish_transfer_event(
-    transfer_id=1,
-    from_wallet_id=123,
-    to_wallet_id=456,
-    amount=100.50,
-    status="completed"
-)
-```
+Transfers are not queued: `POST /transfer` applies the transfer synchronously and returns 200 once committed.
 
 ## Using the Producer in Endpoints
 
