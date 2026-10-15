@@ -25,6 +25,7 @@ export function UserProvider({ children }) {
   const [users, setUsers] = useState([]);
   const [wallets, setWallets] = useState([]);
   const [transfers, setTransfers] = useState([]);
+  const [transfersVersion, setTransfersVersion] = useState(0);
   const [userId, setUserId] = useState(() => localStorage.getItem('userId') || null);
 
   const refresh = () =>
@@ -32,6 +33,7 @@ export function UserProvider({ children }) {
       .then(([nextUsers, nextWallets]) => {
         setUsers(nextUsers);
         setWallets(nextWallets);
+        setTransfersVersion((v) => v + 1);
       })
       .catch(() => {});
 
@@ -43,14 +45,16 @@ export function UserProvider({ children }) {
   const wallet = wallets.find((item) => item.user_id === user?.id) || null;
 
   useEffect(() => {
-    if (!wallet) {
-      setTransfers([]);
-      return;
-    }
+    setTransfers([]);
+    if (!wallet) return;
+    let current = true; // drop responses for a wallet the user already switched away from
     getTransfers(wallet.id)
-      .then(setTransfers)
-      .catch(() => setTransfers([]));
-  }, [wallet?.id]);
+      .then((rows) => current && setTransfers(rows))
+      .catch(() => current && setTransfers([]));
+    return () => {
+      current = false;
+    };
+  }, [wallet?.id, transfersVersion]);
 
   const selectUser = (id) => {
     localStorage.setItem('userId', id);

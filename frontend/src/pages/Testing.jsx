@@ -1,4 +1,4 @@
-import { CheckCircleFilled, CloseCircleFilled } from '@ant-design/icons';
+import { ArrowDownOutlined, ArrowUpOutlined, CheckCircleFilled, CloseCircleFilled } from '@ant-design/icons';
 import { Alert, Button, Card, Progress, Select, Space, Table, Typography, message } from 'antd';
 import { useEffect, useState } from 'react';
 import { createTransfer, getWallets } from '../api/client';
@@ -95,11 +95,21 @@ function Testing() {
   const { wallets, plan } = snapshot;
   const running = phase !== 'idle';
   const userName = (userId) => users.find((u) => u.id === userId)?.name || userId;
+  const changes = wallets.map(() => ({ cents: 0, requests: 0 }));
+  for (let i = 0; i < plan.size; i++) {
+    const amount = plan.amount[i] * 100;
+    changes[plan.from[i]].cents -= amount;
+    changes[plan.from[i]].requests++;
+    changes[plan.to[i]].cents += amount;
+    changes[plan.to[i]].requests++;
+  }
   const rows = wallets.map((w, i) => ({
     key: w.id,
     user: userName(w.user_id),
     current: current[w.id] ?? 0,
     expected: plan.expected[i],
+    change: changes[i].cents,
+    requests: changes[i].requests,
     passed: passed?.[w.id]
   }));
 
@@ -130,6 +140,9 @@ function Testing() {
             </Typography.Text>
           </div>
         )}
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <Typography.Text type="secondary">{rows.length.toLocaleString()} records</Typography.Text>
+        </div>
         <Table
           dataSource={rows}
           pagination={false}
@@ -137,7 +150,22 @@ function Testing() {
           columns={[
             { title: 'User', dataIndex: 'user' },
             { title: 'Current balance', dataIndex: 'current', render: (c) => vnd(c / 100) },
-            { title: 'Expected balance', dataIndex: 'expected', render: (c) => vnd(c / 100) },
+            {
+              title: 'Expected balance',
+              dataIndex: 'expected',
+              render: (c, row) => (
+                <div>
+                  <div>{vnd(c / 100)}</div>
+                  <Typography.Text
+                    type={row.change === 0 ? 'secondary' : undefined}
+                    style={row.change > 0 ? { color: '#389e0d' } : row.change < 0 ? { color: '#cf1322' } : undefined}
+                  >
+                    {row.change > 0 ? <ArrowUpOutlined /> : row.change < 0 ? <ArrowDownOutlined /> : null}{' '}
+                    {vnd(Math.abs(row.change) / 100)} · {row.requests} reqs
+                  </Typography.Text>
+                </div>
+              )
+            },
             {
               title: 'Passed',
               dataIndex: 'passed',

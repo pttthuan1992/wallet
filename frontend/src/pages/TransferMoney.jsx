@@ -5,14 +5,17 @@ import TransferForm from '../components/TransferForm';
 import { useCurrentUser, vnd } from '../UserContext';
 import { useMemo, useState } from 'react';
 
+// Building a date formatter is slow, so create each one once.
+const MONTH_FMT = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric' });
+const DATE_FMT = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+
 function TransferMoney() {
-  const { users, wallets, user, wallet, transfers } = useCurrentUser();
+  const { users, wallets, user, wallet, transfers, refresh } = useCurrentUser();
   const [selectedRecipient, setSelectedRecipient] = useState(null);
-  const [pending, setPending] = useState([]);
   const [showAllRecipients, setShowAllRecipients] = useState(false);
   const [search, setSearch] = useState('');
 
-  const monthOf = (ms) => new Date(ms).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+  const monthOf = (ms) => MONTH_FMT.format(new Date(ms));
 
   const nameByWallet = useMemo(
     () =>
@@ -39,40 +42,21 @@ function TransferMoney() {
     }));
   const recentRecipients = showAllRecipients ? allRecipients : allRecipients.slice(0, 5);
 
-  const history = [
-    ...pending,
-    ...transfers.map((item) => {
-      const outgoing = item.from_wallet_id === wallet?.id;
-      const otherId = outgoing ? item.to_wallet_id : item.from_wallet_id;
-      const otherName = nameByWallet[otherId] || `Wallet ${otherId}`;
-      return {
-        key: item.transfer_id,
-        dateValue: new Date(item.created_at).getTime(),
-        month: monthOf(item.created_at),
-        date: new Date(item.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
-        recipient: otherName,
-        description: `${outgoing ? 'Transfer to' : 'Received from'} ${otherName}`,
-        amount: outgoing ? -Number(item.amount) : Number(item.amount),
-        status: item.status.charAt(0).toUpperCase() + item.status.slice(1)
-      };
-    })
-  ];
-
-  const addTransfer = (transfer) => {
-    setPending((current) => [
-      {
-        key: `pending-${Date.now()}`,
-        dateValue: Date.now(),
-        month: monthOf(Date.now()),
-        date: 'Just now',
-        recipient: transfer.recipient,
-        description: `Transfer to ${transfer.recipient}`,
-        amount: -Number(transfer.amount),
-        status: 'Pending'
-      },
-      ...current
-    ]);
-  };
+  const history = transfers.map((item) => {
+    const outgoing = item.from_wallet_id === wallet?.id;
+    const otherId = outgoing ? item.to_wallet_id : item.from_wallet_id;
+    const otherName = nameByWallet[otherId] || `Wallet ${otherId}`;
+    return {
+      key: item.transfer_id,
+      dateValue: new Date(item.created_at).getTime(),
+      month: monthOf(item.created_at),
+      date: DATE_FMT.format(new Date(item.created_at)),
+      recipient: otherName,
+      description: `${outgoing ? 'Transfer to' : 'Received from'} ${otherName}`,
+      amount: outgoing ? -Number(item.amount) : Number(item.amount),
+      status: item.status.charAt(0).toUpperCase() + item.status.slice(1)
+    };
+  });
 
   const filterOptions = (field) => [...new Set(history.map((row) => row[field]))].map((value) => ({ text: value, value }));
 
@@ -123,7 +107,7 @@ function TransferMoney() {
       <div className="transfer-grid">
         <Card className="transfer-panel" bordered={false}>
           <div className="panel-heading"><div className="panel-icon"><BankOutlined /></div><div><Typography.Title level={4}>Fund transfer instantly</Typography.Title><Typography.Text type="secondary">Transfer funds globally with zero delay.</Typography.Text></div></div>
-          <TransferForm fromWalletId={wallet?.id} selectedRecipient={selectedRecipient} walletIdByUser={walletIdByUser} onTransferComplete={addTransfer} />
+          <TransferForm fromWalletId={wallet?.id} selectedRecipient={selectedRecipient} walletIdByUser={walletIdByUser} onTransferComplete={refresh} />
         </Card>
 
         <Card className="recipients-panel" bordered={false}>
@@ -151,15 +135,18 @@ function TransferMoney() {
         <div className="section-heading"><div><Typography.Title level={4}>Transfer history</Typography.Title><Typography.Text type="secondary">Your latest outgoing transfers</Typography.Text></div><ClockCircleOutlined className="history-clock" /></div>
         {history.length ? (
           <>
-            <Input
-              allowClear
-              prefix={<SearchOutlined />}
-              placeholder="Search date, recipient, description, amount, status"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              style={{ marginBottom: 12, maxWidth: 360 }}
-            />
-            <Table columns={columns} dataSource={visibleHistory} pagination={false} scroll={{ x: 700 }} />
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12 }}>
+              <Input
+                allowClear
+                prefix={<SearchOutlined />}
+                placeholder="Search date, recipient, description, amount, status"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                style={{ maxWidth: 360 }}
+              />
+              <Typography.Text type="secondary">{visibleHistory.length.toLocaleString()} records</Typography.Text>
+            </div>
+            <Table columns={columns} dataSource={visibleHistory} pagination={{ pageSize: 10, showSizeChanger: false }} scroll={{ x: 700 }} />
           </>
         ) : (
           <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No transfers yet" />

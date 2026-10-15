@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Card, Form, message, Modal, Popconfirm, Space, Table as AntTable } from 'antd';
+import { Button, Card, Form, message, Modal, Popconfirm, Space, Table as AntTable, Typography } from 'antd';
 import { GetErrorMessage } from '../utils/messageUtils';
 
 function toggleSelection(selectedIds, setSelectedIds, id) {
@@ -69,6 +69,9 @@ function Table({ title, items, columns, renderFields, onAdd, onEdit, onDelete })
       }
       style={{ borderRadius: 20 }}
     >
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+        <Typography.Text type="secondary">{items.length.toLocaleString()} records</Typography.Text>
+      </div>
       <AntTable
         rowKey="id"
         dataSource={items}

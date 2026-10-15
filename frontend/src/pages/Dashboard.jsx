@@ -4,29 +4,29 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 
 import { useCurrentUser, vnd } from '../UserContext';
 
+const MONTH_KEY = new Intl.DateTimeFormat('en-US', { month: 'short', year: '2-digit' });
+
 function Dashboard() {
   const { user, wallet, transfers } = useCurrentUser();
-  const completed = transfers.filter((item) => item.status === 'completed');
-  const moneyIn = completed
-    .filter((item) => item.to_wallet_id === wallet?.id)
-    .reduce((sum, item) => sum + Number(item.amount), 0);
-  const moneyOut = completed
-    .filter((item) => item.from_wallet_id === wallet?.id)
-    .reduce((sum, item) => sum + Number(item.amount), 0);
 
-  // Running balance per month, back-calculated so the last point equals today's balance.
-  const data = useMemo(() => {
+  // One pass over transfers (the API returns newest first); the chart gets one point per month.
+  const { moneyIn, moneyOut, data } = useMemo(() => {
+    let moneyIn = 0;
+    let moneyOut = 0;
     const byMonth = new Map();
-    [...completed]
-      .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
-      .forEach((item) => {
-        const key = new Date(item.created_at).toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
-        const delta = item.to_wallet_id === wallet?.id ? Number(item.amount) : -Number(item.amount);
-        byMonth.set(key, (byMonth.get(key) || 0) + delta);
-      });
-    const months = [...byMonth.entries()];
-    let running = Number(wallet?.balance || 0) - months.reduce((sum, [, value]) => sum + value, 0);
-    return months.map(([date, delta]) => ({ date, balance: (running += delta) }));
+    for (let i = transfers.length - 1; i >= 0; i--) {
+      const item = transfers[i];
+      if (item.status !== 'completed') continue;
+      const amount = Number(item.amount);
+      const incoming = item.to_wallet_id === wallet?.id;
+      if (incoming) moneyIn += amount; else moneyOut += amount;
+      const key = MONTH_KEY.format(new Date(item.created_at));
+      byMonth.set(key, (byMonth.get(key) || 0) + (incoming ? amount : -amount));
+    }
+    // Back-calculate so the last point equals today's balance.
+    let running = Number(wallet?.balance || 0) - (moneyIn - moneyOut);
+    const data = [...byMonth].map(([date, delta]) => ({ date, balance: (running += delta) }));
+    return { moneyIn, moneyOut, data };
   }, [transfers, wallet]);
 
   return (
