@@ -57,6 +57,7 @@ class TransferInfo(BaseModel):
     amount: Decimal
     status: str
     created_at: datetime
+    review_reason: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -71,6 +72,15 @@ class Transfer(Base):
     amount = Column(Numeric(15, 2), nullable=False)
     status = Column(String(50), default="completed")
     created_at = Column(DateTime, default=datetime.utcnow)
+    review_reason = Column(String(255), nullable=True)
 
     class Config:
         orm_mode = True
+
+
+class TransferAttempt(Base):
+    __tablename__ = "transfer_attempts"
+
+    id = Column(Integer, primary_key=True)
+    from_wallet_id = Column(Integer, nullable=False, index=True)
+    created_at = Column(DateTime, nullable=False, index=True)

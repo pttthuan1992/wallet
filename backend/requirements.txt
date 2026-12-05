@@ -9,3 +9,5 @@ asyncpg
 aio-pika
 isort
 debugpy
+openai
+httpx

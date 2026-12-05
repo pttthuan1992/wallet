@@ -8,6 +8,8 @@ from errors.exceptions import register_exception_handlers
 from routers.transfers import router as transfers_router
 from routers.users import router as users_router
 from routers.wallets import router as wallets_router
+from routers.chat import router as chat_router
+from routers.demo_wallet_chat import router as demo_wallet_chat_router
 from messaging.rabbitmq_producer import close_producer, get_producer
 from messaging.rabbitmq_consumer import RabbitMQConsumer, UserEventHandler, WalletEventHandler
 logging.basicConfig(level=logging.INFO)
@@ -69,3 +71,5 @@ def root():
 app.include_router(users_router)
 app.include_router(wallets_router)
 app.include_router(transfers_router)
+app.include_router(chat_router)
+app.include_router(demo_wallet_chat_router)
