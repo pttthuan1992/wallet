@@ -13,6 +13,8 @@ from services.transfer_service import (
     get_pending_transfers_service, get_transfers_service, record_transfer_attempt,
     review_transfer_service, transfer_funds_service,
 )
+from models.assistant_models import FraudArguments, FraudAnswer
+from services.assistant_service import fraud_explanation
 
 router = APIRouter(tags=["transfers"])
 wallet_id_adapter = TypeAdapter(int)
@@ -74,3 +76,13 @@ async def transfer_funds(
 async def review_transfer(transfer_id: str, review: ReviewRequest):
     status_value = await review_transfer_service(transfer_id, review.action == "approve")
     return {"transfer_id": transfer_id, "status": status_value}
+
+
+@router.get("/transfers/{transfer_id}/explanation", response_model=FraudAnswer)
+async def explain_transfer(transfer_id: str, db: AsyncSession = Depends(get_db)):
+    transfer = (await db.execute(
+        select(Transfer).where(Transfer.transfer_id == transfer_id)
+    )).scalar_one_or_none()
+    if transfer is None:
+        raise AppException("Transfer not found.", status_code=404)
+    return await fraud_explanation(db, transfer.from_wallet_id, FraudArguments(transfer_id=transfer_id))

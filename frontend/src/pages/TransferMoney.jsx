@@ -1,19 +1,62 @@
-import { Avatar, Button, Card, Empty, Input, Space, Table, Tag, Typography } from 'antd';
+import { Alert, Avatar, Button, Card, Empty, Input, Select, Space, Table, Tag, Typography, message } from 'antd';
 import { BankOutlined, CheckCircleFilled, ClockCircleOutlined, SearchOutlined } from '@ant-design/icons';
 
 import TransferForm from '../components/TransferForm';
 import { useCurrentUser, vnd } from '../UserContext';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { categoryOptions, validateTransferDraft } from '../utils/assistant';
+import { updateTransferCategory } from '../api/client';
+import { GetErrorMessage } from '../utils/messageUtils';
 
 // Building a date formatter is slow, so create each one once.
 const MONTH_FMT = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric' });
 const DATE_FMT = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 
 function TransferMoney() {
-  const { users, wallets, user, wallet, transfers, refresh } = useCurrentUser();
+  const { users, wallets, user, wallet, transfers, refresh, walletChat } = useCurrentUser();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [draft, setDraft] = useState(null);
+  const [draftError, setDraftError] = useState('');
+  const [categoryBusy, setCategoryBusy] = useState(null);
   const [selectedRecipient, setSelectedRecipient] = useState(null);
   const [showAllRecipients, setShowAllRecipients] = useState(false);
   const [search, setSearch] = useState('');
+
+  useEffect(() => {
+    if (!wallets.length || !location.state?.assistantDraft) return;
+    try {
+      setDraft(validateTransferDraft(location.state.assistantDraft, wallet?.id, wallets));
+      setDraftError('');
+      setSelectedRecipient(null);
+    } catch (error) {
+      setDraft(null);
+      setDraftError(error.message);
+    }
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location.state, wallet?.id, wallets, navigate, location.pathname]);
+
+  useEffect(() => {
+    setSelectedRecipient(null);
+    if (draft && draft.source_wallet_id !== wallet?.id) {
+      setDraft(null);
+      setDraftError('The selected wallet changed. Please prepare a new draft.');
+    }
+  }, [wallet?.id, draft]);
+
+  const changeCategory = async (id, category) => {
+    if (!walletChat.token) return;
+    setCategoryBusy(id);
+    try {
+      await updateTransferCategory(id, category, walletChat.token);
+      await refresh();
+    } catch (error) {
+      message.error(GetErrorMessage(error, 'Could not update the category.'));
+    } finally {
+      setCategoryBusy(null);
+    }
+  };
 
   const monthOf = (ms) => MONTH_FMT.format(new Date(ms));
 
@@ -28,6 +71,10 @@ function TransferMoney() {
   const walletIdByUser = useMemo(
     () => Object.fromEntries(wallets.map((item) => [String(item.user_id), item.id])),
     [wallets]
+  );
+  const recipientNameByUser = useMemo(
+    () => Object.fromEntries(users.map((item) => [String(item.id), item.name])),
+    [users]
   );
 
   const allRecipients = wallets
@@ -53,8 +100,10 @@ function TransferMoney() {
       date: DATE_FMT.format(new Date(item.created_at)),
       recipient: otherName,
       description: `${outgoing ? 'Transfer to' : 'Received from'} ${otherName}`,
+      note: item.note || '',
+      category: item.category || 'Uncategorized',
       amount: outgoing ? -Number(item.amount) : Number(item.amount),
-      status: item.status.charAt(0).toUpperCase() + item.status.slice(1)
+      status: item.status === 'pending_review' ? 'Pending review' : item.status.charAt(0).toUpperCase() + item.status.slice(1)
     };
   });
 
@@ -63,7 +112,7 @@ function TransferMoney() {
   const query = search.trim().toLowerCase();
   const visibleHistory = query
     ? history.filter((row) =>
-        [row.date, row.recipient, row.description, row.status, vnd(Math.abs(row.amount)), String(Math.abs(row.amount))]
+        [row.date, row.recipient, row.description, row.note, row.category, row.status, vnd(Math.abs(row.amount)), String(Math.abs(row.amount))]
           .some((value) => value.toLowerCase().includes(query))
       )
     : history;
@@ -90,8 +139,14 @@ function TransferMoney() {
       render: (value) => <strong>{value}</strong>
     },
     { title: 'Description', dataIndex: 'description', key: 'description', render: (value) => <strong>{value}</strong> },
+    { title: 'Note', dataIndex: 'note', key: 'note' },
+    { title: 'Purpose', dataIndex: 'category', key: 'category', render: (value, row) => (
+      <Select value={value} options={categoryOptions} style={{ width: 155 }}
+        disabled={!walletChat.token || categoryBusy !== null}
+        loading={categoryBusy === row.key} onChange={(category) => changeCategory(row.key, category)} />
+    ) },
     { title: 'Amount', dataIndex: 'amount', key: 'amount', width: 160, align: 'right', render: (value) => <strong className={Number(value) >= 0 ? 'amount-positive' : 'amount-negative'}>{Number(value) >= 0 ? '+' : '-'}{vnd(Math.abs(Number(value)))}</strong> },
-    { title: 'Status', dataIndex: 'status', key: 'status', width: 115, align: 'right', filters: filterOptions('status'), onFilter: (value, row) => row.status === value, render: (value) => <Tag color={value === 'Completed' ? 'success' : value === 'Pending' ? 'warning' : 'error'} icon={value === 'Completed' ? <CheckCircleFilled /> : null}>{value}</Tag> }
+    { title: 'Status', dataIndex: 'status', key: 'status', width: 145, align: 'right', filters: filterOptions('status'), onFilter: (value, row) => row.status === value, render: (value) => <Tag color={value === 'Completed' ? 'success' : value === 'Pending review' ? 'warning' : 'error'} icon={value === 'Completed' ? <CheckCircleFilled /> : null}>{value}</Tag> }
   ];
 
   return (
@@ -104,10 +159,13 @@ function TransferMoney() {
         <div className="balance-pill"><span>Available balance</span><strong>{vnd(wallet?.balance)}</strong></div>
       </div>
 
+      {draftError && <Alert type="error" showIcon message={draftError} closable onClose={() => setDraftError('')} />}
       <div className="transfer-grid">
         <Card className="transfer-panel" bordered={false}>
           <div className="panel-heading"><div className="panel-icon"><BankOutlined /></div><div><Typography.Title level={4}>Fund transfer instantly</Typography.Title><Typography.Text type="secondary">Transfer funds globally with zero delay.</Typography.Text></div></div>
-          <TransferForm fromWalletId={wallet?.id} selectedRecipient={selectedRecipient} walletIdByUser={walletIdByUser} onTransferComplete={refresh} />
+          <TransferForm key={wallet?.id} fromWalletId={wallet?.id} selectedRecipient={selectedRecipient} walletIdByUser={walletIdByUser}
+            recipientNameByUser={recipientNameByUser}
+            draft={draft} onTransferComplete={() => { setDraft(null); refresh(); }} />
         </Card>
 
         <Card className="recipients-panel" bordered={false}>
@@ -124,7 +182,7 @@ function TransferMoney() {
               <div className="recipient-row" key={recipient.accountNumber}>
                 <Avatar style={{ background: recipient.color, color: '#233044' }}>{recipient.initials}</Avatar>
                 <div className="recipient-details"><strong>{recipient.name}</strong><span>{recipient.displayAccount}</span></div>
-                <Button size="small" type="primary" ghost onClick={() => setSelectedRecipient(recipient)}>Select</Button>
+                <Button size="small" type="primary" ghost onClick={() => { setDraft(null); setSelectedRecipient(recipient); }}>Select</Button>
               </div>
             ))}
           </Space>

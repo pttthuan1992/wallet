@@ -11,6 +11,8 @@ from openai import APIConnectionError, APITimeoutError, RateLimitError
 from openai.types.chat import ChatCompletion
 
 from errors.exceptions import register_exception_handlers
+from models.assistant_models import HelpArguments, SearchAnswer
+from services.assistant_service import application_help
 from repository.database import get_db
 from routers.chat import router
 from routers.demo_wallet_chat import Selection, selections, token_hash
@@ -62,6 +64,7 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         register_exception_handlers(app)
         app.include_router(router)
         db = AsyncMock()
+        self.db = db
 
         async def local_db():
             yield db
@@ -204,7 +207,7 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         response = await self.http.post("/chat", json={"message": "What is a wallet?"})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {
-            "reply": "A wallet stores a balance.", "wallet_results": [],
+            "reply": "A wallet stores a balance.", "wallet_results": [], "assistant_results": [],
         })
         self.wallet.assert_not_awaited()
 
@@ -284,3 +287,67 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         with patch("routers.chat.asyncio.wait_for", side_effect=timeout):
             response = await self.http.post("/chat", json={"message": "Hi"})
         self.assertEqual(response.status_code, 504)
+
+    async def test_search_result_is_local_and_never_sent_back_to_provider(self):
+        self.create.return_value = completion({
+            "role": "assistant", "content": None,
+            "tool_calls": [tool_call("search_transfers", '{"min_amount":"500000","limit":5}')],
+        }, "tool_calls")
+        result = SearchAnswer(wallet_id=42, text="Private transaction detail 987654321", transfers=[])
+        with patch("routers.chat.require_selected_wallet", AsyncMock()), patch(
+            "routers.chat.execute_assistant_tool", AsyncMock(return_value=result)
+        ) as execute:
+            response = await self.http.post("/chat", json={"message": "Show transfers over 500000"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["assistant_results"][0]["kind"], "search")
+        self.assertEqual(execute.await_args.args[1], 42)
+        self.assertEqual(self.create.await_count, 1)
+        self.assertNotIn("987654321", json.dumps(self.create.call_args.kwargs["messages"]))
+        self.assertNotIn(self.token, json.dumps(self.create.call_args.kwargs))
+
+    async def test_new_tools_reject_wallet_overrides_and_invalid_filters(self):
+        for name, arguments in (
+            ("search_transfers", {"wallet_id": 1}),
+            ("search_transfers", {"limit": 1000}),
+            ("search_transfers", {"start_date": "2026-12-02", "end_date": "2026-12-01"}),
+            ("get_monthly_activity", {"month": "2026-99"}),
+            ("prepare_transfer_draft", {"recipient": "Alex", "amount": "-1"}),
+            ("suggest_transfer_category", {"category": "Salary", "confidence": "high", "explanation": "No consent"}),
+        ):
+            with self.subTest(name=name, arguments=arguments):
+                self.create.return_value = completion({
+                    "role": "assistant", "content": None,
+                    "tool_calls": [tool_call(name, json.dumps(arguments))],
+                }, "tool_calls")
+                response = await self.http.post("/chat", json={"message": "Test"})
+                self.assertEqual(response.status_code, 502)
+
+    async def test_category_requires_consent_and_sends_only_explicit_text(self):
+        for body in ({"text": "Electricity bill"}, {"text": "Electricity bill", "consent": False}):
+            self.assertEqual((await self.http.post("/chat/category", json=body)).status_code, 422)
+        self.factory.assert_not_called()
+        self.create.return_value = completion({
+            "role": "assistant", "content": None, "tool_calls": [tool_call(
+                "suggest_transfer_category",
+                '{"category":"Bills","confidence":"medium","explanation":"The description mentions electricity."}',
+            )],
+        }, "tool_calls")
+        response = await self.http.post("/chat/category", json={"text": "Electricity bill", "consent": True})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["category"], "Bills")
+        messages = self.create.call_args.kwargs["messages"]
+        self.assertEqual(messages[-1], {"role": "user", "content": "Electricity bill"})
+        self.assertEqual(len(messages), 2)
+        self.assertNotIn(self.token, json.dumps(self.create.call_args.kwargs))
+        self.wallet.assert_not_awaited()
+
+    def test_application_help_retrieves_relevant_citations(self):
+        for question, source in (
+            ("How does idempotency work?", "idempotency"),
+            ("Explain fraud detection", "transfer-review"),
+            ("Is server backpressure implemented?", "traffic"),
+        ):
+            with self.subTest(question=question):
+                result = application_help(42, HelpArguments(question=question))
+                self.assertIn(source, [item.id for item in result.sources])
+        self.assertEqual(application_help(42, HelpArguments(question="xyzzy")).sources, [])

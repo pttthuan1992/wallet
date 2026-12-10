@@ -2,7 +2,8 @@ import { Form, Input, InputNumber, Select, Tabs } from 'antd';
 import { createUser, createWallet, deleteUsers, deleteWallets, updateUserProfile, updateWallet } from '../api/client';
 import { useCurrentUser, vnd } from '../UserContext';
 import Table from '../components/Table';
-import Testing from './Testing';
+import SuspiciousTransfers from '../components/SuspiciousTransfers';
+import { moneyInputProps } from '../utils/moneyInput';
 
 function UsersTab() {
   const { users, refresh } = useCurrentUser();
@@ -83,7 +84,7 @@ function WalletsTab() {
             />
           </Form.Item>
           <Form.Item name="balance" label="Balance" rules={[{ required: true, message: 'Please enter a balance' }]}>
-            <InputNumber min={0} style={{ width: '100%' }} />
+            <InputNumber {...moneyInputProps} min={0} style={{ width: '100%' }} />
           </Form.Item>
         </>
       )}
@@ -98,7 +99,7 @@ function Management() {
       items={[
         { key: 'users', label: 'Users', children: <UsersTab /> },
         { key: 'wallets', label: 'Wallets', children: <WalletsTab /> },
-        { key: 'testing', label: 'Testing', children: <Testing /> }
+        { key: 'suspicious', label: 'Fraud detection handling', children: <SuspiciousTransfers /> }
       ]}
     />
   );

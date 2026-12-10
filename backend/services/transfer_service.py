@@ -1,5 +1,5 @@
 from decimal import Decimal
-from datetime import timedelta
+from datetime import datetime, timedelta
 import logging
 from typing import List
 from uuid import uuid4
@@ -92,9 +92,11 @@ async def get_transfers_service(session: AsyncSession, wallet_id: int) -> List[T
     return result.scalars().all()
 
 
-async def get_transfer_summary_service(session: AsyncSession, wallet_id: int) -> dict:
-    result = await session.execute(
-        select(
+async def get_transfer_summary_service(
+    session: AsyncSession, wallet_id: int,
+    start: datetime | None = None, end: datetime | None = None,
+) -> dict:
+    query = select(
             func.count(Transfer.id),
             func.coalesce(
                 func.sum(case(
@@ -117,7 +119,11 @@ async def get_transfer_summary_service(session: AsyncSession, wallet_id: int) ->
                 Transfer.to_wallet_id == wallet_id,
             ),
         )
-    )
+    if start is not None:
+        query = query.where(Transfer.created_at >= start)
+    if end is not None:
+        query = query.where(Transfer.created_at < end)
+    result = await session.execute(query)
     count, incoming, outgoing = result.one()
     return {
         "transfer_count": count,
@@ -222,6 +228,8 @@ async def transfer_funds_service(
                 amount=amount,
                 status="pending_review" if reasons else "completed",
                 review_reason="; ".join(reasons) or None,
+                note=transfer.note,
+                category=transfer.category,
             )
         )
         try:
@@ -236,6 +244,7 @@ async def transfer_funds_service(
             parked = await (await get_producer()).publish_message(TRANSFER_DLQ, {
                 "transfer_id": transfer_id, "from_wallet_id": from_wallet_id,
                 "to_wallet_id": to_wallet_id, "amount": str(amount), "error": repr(e),
+                "note": transfer.note, "category": transfer.category,
             })
             raise AppException(f"Transfer {transfer_id} failed; " + ("queued for retry" if parked else "not saved"))
 

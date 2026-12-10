@@ -1,10 +1,15 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, Numeric, String
 
 from models.user_models import Base
+
+TransferCategory = Literal[
+    "Uncategorized", "Bills", "Family", "Reimbursement", "Shopping", "Salary", "Other"
+]
 
 
 class Wallet(Base):
@@ -42,6 +47,8 @@ class TransferRequest(BaseModel):
     to_wallet_id: int
     amount: Decimal = Field(..., max_digits=15, decimal_places=2, ge=0)
     transfer_id: str | None = Field(None, min_length=1, max_length=255)  # client idempotency key
+    note: str = Field("", max_length=500)
+    category: TransferCategory = "Uncategorized"
 
 
 class TransferResult(BaseModel):
@@ -58,6 +65,8 @@ class TransferInfo(BaseModel):
     status: str
     created_at: datetime
     review_reason: str | None = None
+    note: str = ""
+    category: TransferCategory = "Uncategorized"
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -73,6 +82,8 @@ class Transfer(Base):
     status = Column(String(50), default="completed")
     created_at = Column(DateTime, default=datetime.utcnow)
     review_reason = Column(String(255), nullable=True)
+    note = Column(String(500), nullable=False, default="", server_default="")
+    category = Column(String(32), nullable=False, default="Uncategorized", server_default="Uncategorized")
 
     class Config:
         orm_mode = True

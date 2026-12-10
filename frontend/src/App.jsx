@@ -1,12 +1,14 @@
 import { Layout, theme } from 'antd';
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { UserOutlined, SendOutlined, TeamOutlined, AreaChartOutlined, DashboardOutlined } from '@ant-design/icons';
+import { SendOutlined, TeamOutlined, AreaChartOutlined, DashboardOutlined, ExperimentOutlined } from '@ant-design/icons';
 import HeaderBar from './components/HeaderBar';
 import Sidebar from './components/Sidebar';
+import ChatBox from './components/ChatBox';
 import Dashboard from './pages/Dashboard';
 import TransferMoney from './pages/TransferMoney';
 import Management from './pages/Management';
 import Charts from './pages/Charts';
+import Technologies from './pages/Technologies';
 
 const { Content, Footer } = Layout;
 
@@ -21,7 +23,8 @@ function App() {
     '/dashboard': 'dashboard',
     '/transfer': 'transfer',
     '/management': 'management',
-    '/charts': 'charts'
+    '/charts': 'charts',
+    '/technologies': 'technologies'
   };
 
   const selectedKey = routeToKey[location.pathname] || 'dashboard';
@@ -34,13 +37,15 @@ function App() {
           { key: 'dashboard', icon: <DashboardOutlined />, label: 'Dashboard' },
           { key: 'transfer', icon: <SendOutlined />, label: 'Money Transfer' },
           { key: 'management', icon: <TeamOutlined />, label: 'Management' },
-          { key: 'charts', icon: <AreaChartOutlined />, label: 'Charts' }
+          { key: 'charts', icon: <AreaChartOutlined />, label: 'Charts' },
+          { key: 'technologies', icon: <ExperimentOutlined />, label: 'Technologies' }
         ]}
         onSelect={({ key }) => {
           if (key === 'dashboard') navigate('/dashboard');
           if (key === 'transfer') navigate('/transfer');
           if (key === 'management') navigate('/management');
           if (key === 'charts') navigate('/charts');
+          if (key === 'technologies') navigate('/technologies');
         }}
       />
       <Layout>
@@ -52,12 +57,14 @@ function App() {
               <Route path="/transfer" element={<TransferMoney />} />
               <Route path="/management" element={<Management />} />
               <Route path="/charts" element={<Charts />} />
+              <Route path="/technologies" element={<Technologies />} />
               <Route path="*" element={<Dashboard />} />
             </Routes>
           </div>
         </Content>
-        <Footer style={{ textAlign: 'center' }}>Wallet App ©2026</Footer>
+        <Footer style={{ textAlign: 'center' }}>Meteor Wallet ©2026</Footer>
       </Layout>
+      <ChatBox />
     </Layout>
   );
 }

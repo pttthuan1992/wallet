@@ -213,3 +213,6 @@ __marimo__/
 .squad/.scratch/
 # Squad: SubSquad activation file (local to this machine)
 .squad-workstream
+
+# Local MCP config (contains tokens)
+.vscode/mcp.json

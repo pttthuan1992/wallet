@@ -7,7 +7,7 @@ function Sidebar({ menuItems, onSelect, selectedKey }) {
     <Sider breakpoint="lg" collapsedWidth="0" style={{ background: '#f0f6fa' }}>
       <div className="app-logo">
         <Typography.Title level={4} style={{ color: '#111', margin: 0, lineHeight: '64px' }}>
-          Finance
+          Meteor Wallet
         </Typography.Title>
       </div>
       <Menu theme="light" mode="inline" selectedKeys={[selectedKey]} items={menuItems} onSelect={onSelect} style={{ background: '#f0f6fa', borderRight: 'none' }} />

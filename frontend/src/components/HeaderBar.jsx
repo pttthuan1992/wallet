@@ -29,7 +29,7 @@ function HeaderBar() {
 
   return (
     <Header className="app-header">
-      <Typography.Title level={4} className="header-title">Wallet Dashboard</Typography.Title>
+      <Typography.Title level={4} className="header-title">Meteor Wallet</Typography.Title>
       <Space className="header-actions" size={14}>
         <Popover trigger="click" placement="bottomRight" content={notificationContent}>
           <Badge count={2} size="small" offset={[-2, 3]}>

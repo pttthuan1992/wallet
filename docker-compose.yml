@@ -3,7 +3,7 @@ services:
     image: postgres:17
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: W@llet2026
+      POSTGRES_PASSWORD: wallet@2026 #old W@llet2026
       POSTGRES_DB: wallet
     ports: ["5432:5432"]
     volumes:

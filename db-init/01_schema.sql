@@ -27,9 +27,21 @@ CREATE TABLE transfers (
 	amount NUMERIC(15, 2) NOT NULL,
 	status VARCHAR(50),
 	created_at TIMESTAMP WITHOUT TIME ZONE,
+	review_reason VARCHAR(255),
+	note VARCHAR(500) NOT NULL DEFAULT '',
+	category VARCHAR(32) NOT NULL DEFAULT 'Uncategorized',
 	PRIMARY KEY (id),
 	FOREIGN KEY(from_wallet_id) REFERENCES wallets (id),
 	FOREIGN KEY(to_wallet_id) REFERENCES wallets (id)
 );
 CREATE UNIQUE INDEX ix_transfers_transfer_id ON transfers (transfer_id);
 CREATE INDEX ix_transfers_id ON transfers (id);
+CREATE INDEX ix_transfers_from_created ON transfers (from_wallet_id, created_at);
+CREATE INDEX ix_transfers_to_created ON transfers (to_wallet_id, created_at);
+
+CREATE TABLE transfer_attempts (
+	id SERIAL PRIMARY KEY,
+	from_wallet_id INTEGER NOT NULL,
+	created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL
+);
+CREATE INDEX ix_transfer_attempts_wallet_time ON transfer_attempts (from_wallet_id, created_at);
