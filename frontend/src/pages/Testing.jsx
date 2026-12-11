@@ -23,6 +23,7 @@ function Testing() {
   const [pending, setPending] = useState(0);
   const [concurrency, setConcurrency] = useState(20);
   const [peak, setPeak] = useState(0);
+  const [rejected, setRejected] = useState(0);
   const [elapsed, setElapsed] = useState(0);
   const startTime = useRef(0);
 
@@ -50,6 +51,7 @@ function Testing() {
     setFailed(0);
     setPending(0);
     setPeak(0);
+    setRejected(0);
     setElapsed(0);
     startTime.current = performance.now();
     setPhase('running');
@@ -59,6 +61,7 @@ function Testing() {
       let done = 0;
       let errors = 0;
       let held = 0;
+      let rejections = 0;
       let inFlight = 0;
       let maxInFlight = 0;
 
@@ -68,11 +71,26 @@ function Testing() {
           inFlight++;
           maxInFlight = Math.max(maxInFlight, inFlight);
           try {
-            const result = await createTransfer({
+            let result;
+            // Same transfer_id on every retry, so idempotency prevents duplicates.
+            const transfer = {
+              transfer_id: crypto.randomUUID(),
               from_wallet_id: wallets[plan.from[i]].id,
               to_wallet_id: wallets[plan.to[i]].id,
               amount: plan.amount[i]
-            });
+            };
+            for (;;) {
+              try {
+                result = await createTransfer(transfer);
+                break;
+              } catch (error) {
+                if (error.response?.status !== 503) throw error;
+                // Server-side backpressure: nothing was processed, so wait and resend.
+                rejections++;
+                const seconds = Number(error.response.headers?.['retry-after']) || 1;
+                await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+              }
+            }
             if (result.status !== 'completed') held++;
           } catch {
             errors++;
@@ -84,6 +102,7 @@ function Testing() {
             setFailed(errors);
             setPending(held);
             setPeak(maxInFlight);
+            setRejected(rejections);
           }
         }
       };
@@ -138,10 +157,10 @@ function Testing() {
     <Card title="Load Test & Backpressure">
       <Space direction="vertical" size="middle" style={{ width: '100%' }}>
         <Typography.Paragraph>
-          Sends a batch of real transfers between wallets and measures throughput, latency and failures. Client concurrency caps how many requests are in flight at once (backpressure on the sender side).
+          Sends a batch of real transfers between wallets and measures throughput, latency and failures. Backpressure works on two sides: the client caps how many requests it has in flight, and the server accepts only a limited number of transfers at once (50 per backend process by default, set with TRANSFER_MAX_IN_FLIGHT).
         </Typography.Paragraph>
         <Typography.Paragraph>
-          <Typography.Text strong>Triggered when:</Typography.Text> traffic spikes, e.g. many users paying at once. When all concurrency slots are busy, new requests wait for a free slot instead of flooding the backend. Large batches can also trip the fraud-detection frequency rule.
+          <Typography.Text strong>Triggered when:</Typography.Text> traffic spikes, e.g. many users paying at once. When the server is full, it answers "busy, retry in 1 second" (HTTP 503) straight away instead of letting requests pile up and time out. This test waits and resends those transfers, so they all complete in the end. Try client concurrency 100 or more to see it. Large batches can also trip the fraud-detection frequency rule.
         </Typography.Paragraph>
         <Space>
           <Typography.Text>Number of requests</Typography.Text>
@@ -167,7 +186,7 @@ function Testing() {
             <Progress percent={Math.floor((sent / (plan.size || 1)) * 100)} />
             <Typography.Text type="secondary">
               Completed {(sent - failed - pending).toLocaleString()}, pending {pending.toLocaleString()}, failed or unknown {failed.toLocaleString()} / {plan.size.toLocaleString()}.
-              {' '}Elapsed {elapsed.toFixed(1)}s; peak client in-flight {peak}.
+              {' '}Elapsed {elapsed.toFixed(1)}s; peak client in-flight {peak}; server busy responses (503, retried) {rejected.toLocaleString()}.
             </Typography.Text>
           </div>
         )}

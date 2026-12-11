@@ -1,6 +1,7 @@
+import os
 from typing import List, Literal
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, TypeAdapter, ValidationError
 from sqlalchemy import select
@@ -18,6 +19,9 @@ from services.assistant_service import fraud_explanation
 
 router = APIRouter(tags=["transfers"])
 wallet_id_adapter = TypeAdapter(int)
+# ponytail: per-process counter; with several workers/replicas the total limit is N x this value.
+MAX_TRANSFERS_IN_FLIGHT = int(os.getenv("TRANSFER_MAX_IN_FLIGHT", "50"))
+transfers_in_flight = 0
 
 
 class ReviewRequest(BaseModel):
@@ -40,6 +44,22 @@ async def transfer_funds(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
+    """Reject early when too many transfers are already running (backpressure)."""
+    global transfers_in_flight
+    if transfers_in_flight >= MAX_TRANSFERS_IN_FLIGHT:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Server is busy. Retry the transfer shortly.",
+            headers={"Retry-After": "1"},
+        )
+    transfers_in_flight += 1
+    try:
+        return await _transfer_funds(request, db)
+    finally:
+        transfers_in_flight -= 1
+
+
+async def _transfer_funds(request: Request, db: AsyncSession):
     """Record attributable attempts before validating or applying the transfer."""
     try:
         body = await request.json()

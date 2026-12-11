@@ -17,13 +17,14 @@ psql -U postgres -d wallet -f migrate_user_id.sql
 # Ideas
 workers
 load balancer
-rate limiting/backpressure
+rate limiting
 monitoring
 Circruit break
 fraud detection
 
 # applies
 idempotency
+backpressure: `POST /transfer` returns 503 + `Retry-After` when `TRANSFER_MAX_IN_FLIGHT` (default 50, per process) transfers are already running
 
 # Chat
 
