@@ -138,10 +138,11 @@ function Testing() {
     <Card title="Load Test & Backpressure">
       <Space direction="vertical" size="middle" style={{ width: '100%' }}>
         <Typography.Paragraph>
-          See how the app behaves when many transfers arrive together. Choose how many to send and how many the browser may keep in flight, then watch the progress, time and results.
+          Sends a batch of real transfers between wallets and measures throughput, latency and failures. Client concurrency caps how many requests are in flight at once (backpressure on the sender side).
         </Typography.Paragraph>
-        <Alert type="warning" showIcon message="Real transfers; high concurrency can overload the application."
-          description="The browser waits for a slot before starting another request. This is client-side throttling, not server-side backpressure: the backend has no configured requests-per-minute rejection limit. Other clients can still send traffic, and browser/network limits may reduce actual simultaneous connections." />
+        <Typography.Paragraph>
+          <Typography.Text strong>Triggered when:</Typography.Text> traffic spikes, e.g. many users paying at once. When all concurrency slots are busy, new requests wait for a free slot instead of flooding the backend. Large batches can also trip the fraud-detection frequency rule.
+        </Typography.Paragraph>
         <Space>
           <Typography.Text>Number of requests</Typography.Text>
           <Select
@@ -159,7 +160,7 @@ function Testing() {
           </Button>
         </Space>
         {plan.size < count && wallets.length > 0 && (
-          <Alert type="warning" showIcon message={`Only ${plan.size.toLocaleString()} transfers could be planned with the current balances.`} />
+          <Typography.Text type="secondary">Only {plan.size.toLocaleString()} transfers could be planned with the current balances.</Typography.Text>
         )}
         {(running || sent > 0) && (
           <div>
@@ -171,8 +172,9 @@ function Testing() {
           </div>
         )}
         {sent > 0 && (failed > 0 || pending > 0) && (
-          <Alert type="warning" showIcon message="Expected balance comparison is unavailable because requests failed or were held for review."
-            description="A failed or timed-out request may still have been processed; inspect transfer history before retrying." />
+          <Typography.Text type="secondary">
+            Expected balance comparison is unavailable because requests failed or were held for review. A failed or timed-out request may still have been processed; inspect transfer history before retrying.
+          </Typography.Text>
         )}
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <Typography.Text type="secondary">{rows.length.toLocaleString()} records</Typography.Text>

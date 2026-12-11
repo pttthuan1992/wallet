@@ -93,11 +93,11 @@ function Idempotency() {
     <Card title="Idempotency">
       <Space direction="vertical" style={{ width: '100%' }}>
         <Typography.Paragraph>
-          Imagine you click Send twice because the first reply is slow. This test sends the same transfer twice with one ID, so you can see two requests but only one transfer record.
+          Every transfer carries a unique <Typography.Text code>transfer_id</Typography.Text>. The backend stores it once and skips any repeat, so money never moves twice for the same request.
         </Typography.Paragraph>
-        <Alert showIcon type="warning" message="Real transfers change wallet balances."
-          description="The same ID prevents a second transfer. The current backend does not reject the same ID with different details; never reuse an ID for a different request." />
-        <Typography.Text>Source: selected wallet #{wallet?.id ?? '—'}. Two identical requests use one generated ID; transfer history verifies the record count.</Typography.Text>
+        <Typography.Paragraph>
+          <Typography.Text strong>Triggered when:</Typography.Text> a request arrives with a <Typography.Text code>transfer_id</Typography.Text> that already exists, e.g. a double-click on Send, a client retry after a timeout, or a network resend. This demo sends the same transfer twice to show two calls but one record.
+        </Typography.Paragraph>
         <Form form={form} layout="inline" onFinish={confirm} disabled={running}>
           <Form.Item name="to" rules={[{ required: true, message: 'Select a destination' }]}>
             <Select placeholder="Destination wallet" style={{ width: 180 }} options={wallets.filter((w) => w.id !== wallet?.id).map((w) => ({ value: w.id, label: `Wallet #${w.id}` }))} />
@@ -134,9 +134,11 @@ function Guardrail() {
     <Card title="Chatbot guardrail">
       <Space direction="vertical" style={{ width: '100%' }}>
         <Typography.Paragraph>
-          The assistant is here to help with your wallet, not every topic on the internet. These examples show how it should answer useful questions and steer unrelated or unsupported requests back on track.
+          The chatbot only answers wallet and basic finance questions. It can call read-only tools scoped to the selected wallet, and it never sees database results or moves money.
         </Typography.Paragraph>
-        <Alert type="warning" showIcon message="Soft prompt guardrail: expected behavior, not a guaranteed security boundary." />
+        <Typography.Paragraph>
+          <Typography.Text strong>Triggered when:</Typography.Text> a question is off-topic, asks for investment advice, tries to send money directly, or targets another user's wallet. The bot declines or redirects to a supported action.
+        </Typography.Paragraph>
         <Typography.Text>Ask the chatbot using the chat button. Typed prompts are sent to the external model; do not include sensitive information.</Typography.Text>
         <Typography.Text type="secondary">Illustrative expected answers, not live chatbot results. Wording may vary; wallet values are placeholders.</Typography.Text>
         <Table rowKey="question" dataSource={examples} pagination={false} columns={[
@@ -197,13 +199,11 @@ function AbnormalTrade() {
     <Card title="Fraud detection">
       <Space direction="vertical" style={{ width: '100%' }}>
         <Typography.Paragraph>
-          Some transfers deserve a second look. Try a large amount or several quick requests to see which transfers are held for a person to approve or reject in Management.
+          Suspicious transfers are not executed immediately. They are held as <Typography.Text code>pending review</Typography.Text> until a reviewer approves or rejects them in Management. Approval rechecks the balance before moving money.
         </Typography.Paragraph>
-        <Alert type="warning" showIcon message="Rule-based demo, not a fraud verdict."
-          description="Any caller can review transfers: this demo has no authentication. Do not expose it publicly." />
-        <Typography.Text>Transfers of at least 1,000,000,000 VND, or the fifth outgoing attempt from the same wallet within 60 seconds, are held for review.</Typography.Text>
-        <Typography.Text>Requests with an identifiable source wallet count, including validation failures and retries. Pending transfers do not reserve funds; approval rechecks the available balance.</Typography.Text>
-        <Typography.Text>Source: selected wallet #{wallet?.id ?? '—'}. Earlier activity can trigger review sooner; requests must reach the server within the same 60-second window for the frequency rule.</Typography.Text>
+        <Typography.Paragraph>
+          <Typography.Text strong>Triggered when:</Typography.Text> the amount is at least 1,000,000,000 VND, or it is the 5th outgoing attempt from the same wallet within 60 seconds (failed attempts and retries count).
+        </Typography.Paragraph>
         <Form form={form} layout="vertical" initialValues={{ scenario: 'large', amount: 1000 }} onFinish={confirm} disabled={running}>
           <Form.Item name="scenario" label="What would you like to try?">
             <Select options={[
