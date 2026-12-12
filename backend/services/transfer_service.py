@@ -1,6 +1,7 @@
 from decimal import Decimal
 from datetime import datetime, timedelta
 import logging
+from time import perf_counter
 from typing import List
 from uuid import uuid4
 
@@ -161,7 +162,9 @@ async def get_transfer_summary_service(
 
 
 async def transfer_funds_service(
-    transfer: TransferRequest, attempts: int = 1
+    transfer: TransferRequest, attempts: int = 1, *,
+    check_fraud: bool = True,
+    benchmark_timing: dict[str, float] | None = None,
 ) -> str:
     """Execute a funds transfer between wallets while enforcing idempotency and balance checks."""
     from_wallet_id = transfer.from_wallet_id
@@ -179,14 +182,20 @@ async def transfer_funds_service(
         if existing_transfer.scalar_one_or_none():
             logger.warning(f"Transfer {transfer_id} already processed, skipping")
             return transfer_id
-    
+
     async with async_session() as session:
-        await session.execute(
+        if benchmark_timing is not None:
+            await session.connection()
+            lock_started = perf_counter()
+        locked = await session.execute(
             select(Wallet)
             .where(Wallet.id.in_([from_wallet_id, to_wallet_id]))
             .order_by(Wallet.id)  # consistent lock order across workers avoids deadlocks
             .with_for_update()
         )
+        if benchmark_timing is not None:
+            benchmark_timing["wallet_lock_query_ms"] = (perf_counter() - lock_started) * 1000
+        wallets = {wallet.id: wallet for wallet in locked.scalars()}
 
         existing_transfer = await session.execute(
             select(Transfer).where(Transfer.transfer_id == transfer_id)
@@ -195,11 +204,11 @@ async def transfer_funds_service(
             logger.warning(f"Transfer {transfer_id} already processed, skipping")
             return transfer_id
 
-        from_wallet = await session.get(Wallet, from_wallet_id)
+        from_wallet = wallets.get(from_wallet_id)
         if not from_wallet:
             raise WalletNotFound(message=f"Source wallet {from_wallet_id} not found")
 
-        to_wallet = await session.get(Wallet, to_wallet_id)
+        to_wallet = wallets.get(to_wallet_id)
         if not to_wallet:
             raise WalletNotFound(message=f"Destination wallet {to_wallet_id} not found")
 
@@ -213,9 +222,9 @@ async def transfer_funds_service(
             raise InsufficientBalance()
 
         reasons = []
-        if amount >= Decimal("1000000000"):
+        if check_fraud and amount >= Decimal("1000000000"):
             reasons.append("Amount >= 1,000,000,000 VND")
-        if attempts >= 5:
+        if check_fraud and attempts >= 5:
             reasons.append("At least 5 outgoing attempts in 60 seconds")
         if not reasons:
             from_wallet.balance = from_balance - amount

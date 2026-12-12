@@ -40,6 +40,29 @@ export default function SuspiciousTransfers() {
     }
   };
 
+  const reviewAll = async (action) => {
+    setReviewing('bulk');
+    let succeeded = 0;
+    let firstError;
+    try {
+      for (const row of [...rows].reverse()) {
+        try {
+          await reviewTransfer(row.transfer_id, action);
+          succeeded++;
+        } catch (error) {
+          firstError ??= GetErrorMessage(error, 'Could not review transfer.');
+        }
+      }
+      const summary = `${succeeded} ${action === 'approve' ? 'approved' : 'rejected'}, ${rows.length - succeeded} failed or unconfirmed.`;
+      if (firstError) message.warning(`${summary} First error: ${firstError}`);
+      else message.success(summary);
+      await load();
+      refresh();
+    } finally {
+      setReviewing(null);
+    }
+  };
+
   const explain = async (id) => {
     setExplaining(id);
     try {
@@ -61,7 +84,16 @@ export default function SuspiciousTransfers() {
   return (
     <Card title="Fraud detection handling">
       <Space direction="vertical" style={{ width: '100%' }}>
-        <Button onClick={load} loading={loading}>Refresh</Button>
+        <Space>
+          <Button onClick={load} loading={loading} disabled={reviewing !== null}>Refresh</Button>
+          <Popconfirm title={`Approve ${rows.length} pending transfers and move money?`}
+            onConfirm={() => reviewAll('approve')}>
+            <Button type="primary" disabled={!rows.length || loading || reviewing !== null}>Approve all</Button>
+          </Popconfirm>
+          <Popconfirm title={`Reject ${rows.length} pending transfers?`} onConfirm={() => reviewAll('reject')}>
+            <Button danger disabled={!rows.length || loading || reviewing !== null}>Reject all</Button>
+          </Popconfirm>
+        </Space>
         <Table rowKey="transfer_id" dataSource={rows} loading={loading} scroll={{ x: 900 }}
           columns={[
             { title: 'Transfer ID', dataIndex: 'transfer_id' },

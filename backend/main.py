@@ -17,7 +17,8 @@ logger = logging.getLogger("uvicorn.error")
 
 app = FastAPI()
 app.add_middleware(
-    CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"]
+    CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"],
+    expose_headers=["Retry-After", "X-Transfer-Backpressure", "Server-Timing"],
 )
 register_exception_handlers(app)
 

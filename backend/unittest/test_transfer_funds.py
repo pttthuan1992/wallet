@@ -21,7 +21,7 @@ class TransferFundsTests(unittest.IsolatedAsyncioTestCase):
         self.session = AsyncMock()
         self.session.add = MagicMock()
         self.session.execute.return_value = MagicMock(scalar_one_or_none=MagicMock(return_value=None))
-        self.session.get.side_effect = lambda model, wid: self.wallets[wid]
+        self.session.execute.return_value.scalars.return_value = list(self.wallets.values())
         factory = MagicMock()
         factory.return_value.__aenter__.return_value = self.session
         self.producer = MagicMock(publish_message=AsyncMock(return_value=True))
@@ -38,6 +38,13 @@ class TransferFundsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((saved.transfer_id, saved.amount, saved.status), (transfer_id, Decimal("30"), "completed"))
         self.assertEqual((self.wallets[1].balance, self.wallets[2].balance), (Decimal("70"), Decimal("30")))
         self.producer.publish_message.assert_not_awaited()
+
+    async def test_benchmark_bypasses_fraud_but_not_balance_checks(self):
+        self.wallets[1].balance = Decimal("2000000000")
+        await transfer_funds_service(request("1000000000"), attempts=5, check_fraud=False)
+        self.assertEqual(self.session.add.call_args.args[0].status, "completed")
+        with self.assertRaises(InsufficientBalance):
+            await transfer_funds_service(request("1000000001"), attempts=5, check_fraud=False)
 
     async def test_known_error_raises_without_saving_or_dlq(self):
         with self.assertRaises(InsufficientBalance):
