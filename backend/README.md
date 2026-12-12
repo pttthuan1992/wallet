@@ -51,6 +51,24 @@ the latter includes query time as well as any lock wait. Only try raising
 headroom. Keep a higher limit only if completed throughput improves without
 an unacceptable increase in p95 latency.
 
+# Multiple workers
+
+The Docker backend already runs 3 workers (`backend\Dockerfile`). Locally, from
+`backend`:
+
+```powershell
+uvicorn main:app --workers 3
+```
+
+- No `--reload` with `--workers`; restart after code changes.
+- Each worker has its own connection pool (SQLAlchemy default: 15 max), so keep
+  `workers x 15` below PostgreSQL `max_connections` (100).
+- `TRANSFER_MAX_IN_FLIGHT` and the RabbitMQ consumer are per worker: the 503
+  limit becomes `workers x 50`, and user/wallet events may be processed out of order.
+- Add workers only when the Uvicorn process is CPU-bound; if PostgreSQL is the
+  bottleneck, more workers just add waiting requests.
+- Keep one worker for benchmarks and the admin demo wallet chat.
+
 # Chat
 
 Set `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` in the backend process environment.
