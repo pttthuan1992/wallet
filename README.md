@@ -12,6 +12,8 @@
 
 ## Run
 
+Set `POSTGRES_PASSWORD` in the git-ignored `.env` file at the repository root. For an existing Docker volume, use the database's current password.
+
 ```powershell
 docker compose up -d --build
 ```

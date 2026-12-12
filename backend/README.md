@@ -1,9 +1,18 @@
 # Install dependencies
 
 
-# Start wallet
-uvicorn main:app --reload
-docker compose up -d --build
+# Start the backend locally
+
+From the repository root, set `POSTGRES_PASSWORD` in the git-ignored `.env` file
+and start the Docker dependencies:
+
+```powershell
+docker compose up -d db rabbitmq
+```
+
+Select **Debug uvicorn** in VS Code and press F5. The local backend uses
+`127.0.0.1:5433`; the Compose backend uses `db:5432`. An explicit `DATABASE_URL`
+overrides these defaults.
 
 # Set environment if needed
 [Environment]::SetEnvironmentVariable('Path', $env:Path + ';C:\Program Files\PostgreSQL\17\bin', 'User')
@@ -45,6 +54,13 @@ Demo only: no real authentication. Run locally with one worker; never expose pub
 ```powershell
 psql -U postgres -d wallet -v ON_ERROR_STOP=1 -f migrate_transfer_review.sql
 psql -U postgres -d wallet -v ON_ERROR_STOP=1 -f migrate_assistant_features.sql
+```
+
+For Docker PostgreSQL, run the migrations from the repository root instead:
+
+```powershell
+Get-Content -Raw .\backend\migrate_transfer_review.sql | docker compose exec -T db psql -U postgres -d wallet -v ON_ERROR_STOP=1
+Get-Content -Raw .\backend\migrate_assistant_features.sql | docker compose exec -T db psql -U postgres -d wallet -v ON_ERROR_STOP=1
 ```
 
 Fresh Docker databases get the schema from `db-init/01_schema.sql`.
