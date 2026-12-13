@@ -1,9 +1,8 @@
 fastapi 
 uvicorn[standard]
 python-dotenv
-sqlalchemy 
+SQLAlchemy[asyncio]
 psycopg2-binary
-SQLAlchemy
 pandas
 sqlmodel
 asyncpg
