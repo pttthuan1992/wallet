@@ -61,20 +61,17 @@ export function sendTransferRequest(payload, options = {}) {
   return api.post('/transfer', payload, options);
 }
 
-export async function createTransfer(payload, { rawResponse = false } = {}) {
+export async function createTransfer(payload, { rawResponse = false, skipFraud = false } = {}) {
   const body = { ...payload, transfer_id: payload.transfer_id ?? crypto.randomUUID() };
+  const options = skipFraud ? { headers: { 'X-Skip-Fraud': '1' } } : {};
   let response;
   try {
-    response = await sendTransferRequest(body);
+    response = await sendTransferRequest(body, options);
   } catch (error) {
     if (error.response) throw error; // server answered (4xx/5xx): don't retry
-    response = await sendTransferRequest(body); // no answer: safe to retry with the same id
+    response = await sendTransferRequest(body, options); // no answer: safe to retry with the same id
   }
   return rawResponse ? response : response.data;
-}
-
-export async function getTransferBenchmarkMode() {
-  return (await api.get('/transfer/benchmark-mode')).data.enabled;
 }
 
 export async function sendChatMessage(message, history, token) {

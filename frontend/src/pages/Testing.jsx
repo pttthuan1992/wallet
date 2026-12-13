@@ -1,7 +1,7 @@
 import { ArrowDownOutlined, ArrowUpOutlined, CheckCircleFilled, CloseCircleFilled } from '@ant-design/icons';
-import { Alert, Button, Card, Modal, Progress, Select, Space, Table, Typography, message } from 'antd';
+import { Alert, Button, Card, Modal, Progress, Select, Space, Switch, Table, Typography, message } from 'antd';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { createTransfer, getTransferBenchmarkMode, getWallets } from '../api/client';
+import { createTransfer, getWallets } from '../api/client';
 import { useCurrentUser, vnd } from '../UserContext';
 import { GetErrorMessage } from '../utils/messageUtils';
 import { buildTransferPlan } from '../utils/transferPlan';
@@ -31,7 +31,7 @@ function Testing() {
   const [peak, setPeak] = useState(0);
   const [rejected, setRejected] = useState(0);
   const [elapsed, setElapsed] = useState(0);
-  const [benchmarkMode, setBenchmarkMode] = useState(null);
+  const [skipFraud, setSkipFraud] = useState(false);
   const [metrics, setMetrics] = useState(null);
   const [firstError, setFirstError] = useState(null);
   const startTime = useRef(0);
@@ -48,11 +48,6 @@ function Testing() {
   useEffect(() => {
     prepare(count).catch((error) => message.error(GetErrorMessage(error, 'Failed to load wallets.')));
   }, [count]);
-
-  useEffect(() => {
-    getTransferBenchmarkMode().then(setBenchmarkMode).catch((error) =>
-      message.error(GetErrorMessage(error, 'Could not verify benchmark mode.')));
-  }, []);
 
   useEffect(() => {
     if (phase !== 'running') return undefined;
@@ -102,7 +97,7 @@ function Testing() {
             };
             for (let retries = 0; ; retries++) {
               try {
-                response = await createTransfer(transfer, { rawResponse: true });
+                response = await createTransfer(transfer, { rawResponse: true, skipFraud });
                 break;
               } catch (error) {
                 if (error.response?.status !== 503 || error.response.headers?.['x-transfer-backpressure'] !== '1') throw error;
@@ -195,9 +190,13 @@ function Testing() {
         <Typography.Paragraph>
           When the server is full, it returns HTTP 503 instead of letting requests pile up. This test retries that response up to three times with the same transfer ID.
         </Typography.Paragraph>
-        {benchmarkMode === true && (
-          <Alert type="warning" showIcon message="Fraud detection OFF — benchmark only"
-            description="Transfers still change balances in the connected test database." />
+        <Space>
+          <Switch checked={!skipFraud} onChange={(on) => setSkipFraud(!on)} disabled={running} />
+          <Typography.Text>Fraud detection (turn off only for local load tests)</Typography.Text>
+        </Space>
+        {skipFraud && (
+          <Alert type="warning" showIcon message="Fraud detection OFF for this test"
+            description="Works only when the browser and backend run on this machine. Transfers still change balances in the connected test database." />
         )}
         <Space>
           <Typography.Text>Number of requests</Typography.Text>

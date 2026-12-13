@@ -23,18 +23,11 @@ wallet_id_adapter = TypeAdapter(int)
 # ponytail: per-process counter; with several workers/replicas the total limit is N x this value.
 MAX_TRANSFERS_IN_FLIGHT = int(os.getenv("TRANSFER_MAX_IN_FLIGHT", "50"))
 transfers_in_flight = 0
-BENCHMARK_MODE = os.getenv("TRANSFER_BENCHMARK_MODE") == "true"
-if BENCHMARK_MODE and engine_async.url.host not in {"localhost", "127.0.0.1", "::1"}:
-    raise RuntimeError("Transfer benchmark mode requires a local database.")
+LOCAL_DB = engine_async.url.host in {"localhost", "127.0.0.1", "::1"}
 
 
 class ReviewRequest(BaseModel):
     action: Literal["approve", "reject"]
-
-
-@router.get("/transfer/benchmark-mode")
-async def benchmark_mode():
-    return {"enabled": BENCHMARK_MODE}
 
 
 @router.get("/transfers/pending", response_model=List[TransferInfo])
@@ -52,14 +45,12 @@ async def read_transfers(wallet_id: int, db: AsyncSession = Depends(get_db)):
 async def transfer_funds(
     request: Request,
     response: Response,
-    db: AsyncSession = Depends(get_db),
 ):
     """Reject early when too many transfers are already running (backpressure)."""
     global transfers_in_flight
-    if BENCHMARK_MODE and (
-        request.client is None or request.client.host not in {"127.0.0.1", "::1"}
-    ):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Benchmark mode is local only.")
+    skip_fraud = request.headers.get("X-Skip-Fraud") == "1"
+    if skip_fraud and not (LOCAL_DB and request.client and request.client.host in {"127.0.0.1", "::1"}):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Skipping fraud detection is local only.")
     if transfers_in_flight >= MAX_TRANSFERS_IN_FLIGHT:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -68,12 +59,12 @@ async def transfer_funds(
         )
     transfers_in_flight += 1
     try:
-        return await _transfer_funds(request, response, db)
+        return await _transfer_funds(request, response, skip_fraud)
     finally:
         transfers_in_flight -= 1
 
 
-async def _transfer_funds(request: Request, response: Response, db: AsyncSession):
+async def _transfer_funds(request: Request, response: Response, skip_fraud: bool):
     """Record attributable attempts before validating or applying the transfer."""
     try:
         body = await request.json()
@@ -85,21 +76,17 @@ async def _transfer_funds(request: Request, response: Response, db: AsyncSession
     except ValidationError:
         source = None
     attempts = 0
-    if not BENCHMARK_MODE and type(source) is int and 0 < source <= 2147483647:
+    if not skip_fraud and type(source) is int and 0 < source <= 2147483647:
         attempts = await record_transfer_attempt(source)
     try:
         transfer = TransferRequest.model_validate(body)
     except ValidationError as exc:
         raise RequestValidationError(exc.errors()) from None
-    timing = {} if BENCHMARK_MODE else None
+    timing = {} if skip_fraud else None
     started = perf_counter()
-    transfer_id = await transfer_funds_service(
-        transfer, attempts, check_fraud=not BENCHMARK_MODE, benchmark_timing=timing,
+    saved = await transfer_funds_service(
+        transfer, attempts, check_fraud=not skip_fraud, benchmark_timing=timing,
     )
-    result = await db.execute(select(Transfer).where(Transfer.transfer_id == transfer_id))
-    saved = result.scalar_one_or_none()
-    if saved is None:
-        raise AppException("Transfer result could not be found")
     if timing is not None:
         metrics = [f"transfer-db;dur={(perf_counter() - started) * 1000:.3f}"]
         if "wallet_lock_query_ms" in timing:
@@ -107,7 +94,7 @@ async def _transfer_funds(request: Request, response: Response, db: AsyncSession
         response.headers["Server-Timing"] = ", ".join(metrics)
     return {
         "message": "Transfer pending review" if saved.status == "pending_review" else f"Transfer {saved.status}",
-        "transfer_id": transfer_id,
+        "transfer_id": saved.transfer_id,
         "from_wallet": saved.from_wallet_id,
         "to_wallet": saved.to_wallet_id,
         "amount": saved.amount,

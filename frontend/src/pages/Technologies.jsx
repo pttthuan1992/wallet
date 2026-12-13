@@ -1,4 +1,4 @@
-import { Alert, Button, Card, Form, InputNumber, Modal, Select, Space, Table, Tabs, Tag, Typography, message } from 'antd';
+import { Alert, Button, Card, Col, Form, InputNumber, Modal, Row, Select, Space, Table, Tabs, Tag, Typography, message } from 'antd';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getTransfers, getWallets, sendTransferRequest } from '../api/client';
@@ -205,24 +205,32 @@ function AbnormalTrade() {
           <Typography.Text strong>Triggered when:</Typography.Text> the amount is at least 1,000,000,000 VND, or it is the 5th outgoing attempt from the same wallet within 60 seconds (failed attempts and retries count).
         </Typography.Paragraph>
         <Form form={form} layout="vertical" initialValues={{ scenario: 'large', amount: 1000 }} onFinish={confirm} disabled={running}>
-          <Form.Item name="scenario" label="What would you like to try?">
-            <Select options={[
-              { value: 'large', label: 'One transfer of 1,000,000,000 VND' },
-              { value: 'consecutive', label: 'Five consecutive transfers with different IDs' }
-            ]} />
-          </Form.Item>
-          <Form.Item name="to" label="Destination wallet" rules={[{ required: true, message: 'Select a destination wallet' }]}>
-            <Select options={wallets.filter((item) => item.id !== wallet?.id).map((item) => ({ value: item.id, label: `Wallet #${item.id}` }))} />
-          </Form.Item>
-          {scenario === 'large' ? (
-            <Form.Item label="Amount (VND)">
-              <InputNumber {...moneyInputProps} value={1000000000} disabled style={{ width: 220 }} />
-            </Form.Item>
-          ) : (
-            <Form.Item name="amount" label="Amount per transfer (VND)" rules={[{ required: true, message: 'Enter an amount' }]}>
-              <InputNumber {...moneyInputProps} min={1} precision={0} style={{ width: 220 }} />
-            </Form.Item>
-          )}
+          <Row gutter={16}>
+            <Col xs={24} md={10}>
+              <Form.Item name="scenario" label="What would you like to try?">
+                <Select options={[
+                  { value: 'large', label: 'One transfer of 1,000,000,000 VND' },
+                  { value: 'consecutive', label: 'Five consecutive transfers with different IDs' }
+                ]} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={7}>
+              <Form.Item name="to" label="Destination wallet" rules={[{ required: true, message: 'Select a destination wallet' }]}>
+                <Select options={wallets.filter((item) => item.id !== wallet?.id).map((item) => ({ value: item.id, label: `Wallet #${item.id}` }))} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={7}>
+              {scenario === 'large' ? (
+                <Form.Item label="Amount (VND)">
+                  <InputNumber {...moneyInputProps} value={1000000000} disabled style={{ width: '100%' }} />
+                </Form.Item>
+              ) : (
+                <Form.Item name="amount" label="Amount per transfer (VND)" rules={[{ required: true, message: 'Enter an amount' }]}>
+                  <InputNumber {...moneyInputProps} min={1} precision={0} style={{ width: '100%' }} />
+                </Form.Item>
+              )}
+            </Col>
+          </Row>
           <Button type="primary" htmlType="submit" disabled={!wallet} loading={running}>Run demo</Button>
         </Form>
         <RequestLog rows={rows} />

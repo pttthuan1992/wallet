@@ -11,7 +11,7 @@ from repository.database import get_db
 
 class TransferBackpressureTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        app = FastAPI()
+        self.app = app = FastAPI()
         register_exception_handlers(app)
         app.include_router(transfers.router)
         app.dependency_overrides[get_db] = lambda: None
@@ -33,6 +33,12 @@ class TransferBackpressureTests(unittest.IsolatedAsyncioTestCase):
         response = await self.client.post("/transfer", content=b"not json")
         self.assertEqual(response.status_code, 400)
         self.assertEqual(transfers.transfers_in_flight, 0)
+
+    async def test_rejects_skip_fraud_from_non_loopback_client(self):
+        transport = ASGITransport(app=self.app, client=("10.0.0.1", 1))
+        async with AsyncClient(transport=transport, base_url="http://test") as remote:
+            response = await remote.post("/transfer", json={}, headers={"X-Skip-Fraud": "1"})
+        self.assertEqual(response.status_code, 403)
 
 
 if __name__ == "__main__":

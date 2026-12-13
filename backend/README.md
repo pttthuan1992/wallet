@@ -37,11 +37,12 @@ backpressure: `POST /transfer` returns 503 + `Retry-After` when `TRANSFER_MAX_IN
 
 # Transfer benchmark
 
-Fraud checks are on by default. To benchmark without them, use the existing
-local `wallet` test database and set `TRANSFER_BENCHMARK_MODE=true`. Start one
-backend process bound to `127.0.0.1` with `--no-proxy-headers`. The load test
-changes balances; use test data only. Unset `TRANSFER_BENCHMARK_MODE` and
-restart to restore fraud checks.
+Fraud checks are always on. For load tests, turn off the **Fraud detection**
+switch on the Load Test page: those requests send `X-Skip-Fraud: 1`, which the
+backend honours only from a loopback client (`127.0.0.1`/`::1`) with a local
+database, otherwise it returns 403. Balance checks, row locks and idempotency
+still apply, and the load test changes balances in the local `wallet` test
+database; use test data only.
 
 Compare `completed/s`, p95 latency, and the count of HTTP 503 responses at client
 concurrency 5, 10, 20 and 50, restoring the same starting data before each run.
@@ -73,8 +74,6 @@ uvicorn main:app --workers 3
 
 Set `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` in the backend process environment.
 Never commit API keys. Revoke the previously exposed OpenRouter key.
-
-# Local admin demo wallet chat
 
 ```powershell
 $env:ADMIN_DEMO_MODE = "true"

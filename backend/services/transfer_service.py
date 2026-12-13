@@ -165,7 +165,7 @@ async def transfer_funds_service(
     transfer: TransferRequest, attempts: int = 1, *,
     check_fraud: bool = True,
     benchmark_timing: dict[str, float] | None = None,
-) -> str:
+) -> Transfer:
     """Execute a funds transfer between wallets while enforcing idempotency and balance checks."""
     from_wallet_id = transfer.from_wallet_id
     to_wallet_id = transfer.to_wallet_id
@@ -174,14 +174,6 @@ async def transfer_funds_service(
 
     if amount <= 0:
         raise InvalidTransfer(TRANSFER_AMOUNT_MUST_BE_POSITIVE)
-
-    async with async_session() as session:
-        existing_transfer = await session.execute(
-            select(Transfer).where(Transfer.transfer_id == transfer_id)
-        )
-        if existing_transfer.scalar_one_or_none():
-            logger.warning(f"Transfer {transfer_id} already processed, skipping")
-            return transfer_id
 
     async with async_session() as session:
         if benchmark_timing is not None:
@@ -197,12 +189,12 @@ async def transfer_funds_service(
             benchmark_timing["wallet_lock_query_ms"] = (perf_counter() - lock_started) * 1000
         wallets = {wallet.id: wallet for wallet in locked.scalars()}
 
-        existing_transfer = await session.execute(
+        existing_transfer = (await session.execute(
             select(Transfer).where(Transfer.transfer_id == transfer_id)
-        )
-        if existing_transfer.scalar_one_or_none():
+        )).scalar_one_or_none()
+        if existing_transfer:
             logger.warning(f"Transfer {transfer_id} already processed, skipping")
-            return transfer_id
+            return existing_transfer
 
         from_wallet = wallets.get(from_wallet_id)
         if not from_wallet:
@@ -229,18 +221,17 @@ async def transfer_funds_service(
         if not reasons:
             from_wallet.balance = from_balance - amount
             to_wallet.balance = to_balance + amount
-        session.add(
-            Transfer(
-                transfer_id=transfer_id,
-                from_wallet_id=from_wallet_id,
-                to_wallet_id=to_wallet_id,
-                amount=amount,
-                status="pending_review" if reasons else "completed",
-                review_reason="; ".join(reasons) or None,
-                note=transfer.note,
-                category=transfer.category,
-            )
+        saved = Transfer(
+            transfer_id=transfer_id,
+            from_wallet_id=from_wallet_id,
+            to_wallet_id=to_wallet_id,
+            amount=amount,
+            status="pending_review" if reasons else "completed",
+            review_reason="; ".join(reasons) or None,
+            note=transfer.note,
+            category=transfer.category,
         )
+        session.add(saved)
         try:
             await session.commit()
         except Exception as e:
@@ -248,7 +239,9 @@ async def transfer_funds_service(
             # A concurrent request with the same transfer_id won the race and already committed.
             if isinstance(e, IntegrityError) and "ix_transfers_transfer_id" in str(e):
                 logger.warning(f"Transfer {transfer_id} already processed concurrently, skipping")
-                return transfer_id
+                return (await session.execute(
+                    select(Transfer).where(Transfer.transfer_id == transfer_id)
+                )).scalar_one()
             logger.exception(f"Transfer {transfer_id} failed to commit")
             parked = await (await get_producer()).publish_message(TRANSFER_DLQ, {
                 "transfer_id": transfer_id, "from_wallet_id": from_wallet_id,
@@ -257,4 +250,4 @@ async def transfer_funds_service(
             })
             raise AppException(f"Transfer {transfer_id} failed; " + ("queued for retry" if parked else "not saved"))
 
-    return transfer_id
+    return saved

@@ -24,18 +24,21 @@ class TransferFundsTests(unittest.IsolatedAsyncioTestCase):
         self.session.execute.return_value.scalars.return_value = list(self.wallets.values())
         factory = MagicMock()
         factory.return_value.__aenter__.return_value = self.session
+        self.factory = factory
         self.producer = MagicMock(publish_message=AsyncMock(return_value=True))
         for p in (patch("services.transfer_service.async_session", factory),
                   patch("services.transfer_service.get_producer", AsyncMock(return_value=self.producer))):
             p.start()
             self.addCleanup(p.stop)
 
-    async def test_saves_history_row_and_returns_id(self):
-        transfer_id = await transfer_funds_service(request("30"))
+    async def test_saves_history_row_in_one_session_and_returns_it(self):
+        result = await transfer_funds_service(request("30"))
 
         saved = self.session.add.call_args.args[0]
+        self.assertIs(result, saved)
         self.assertIsInstance(saved, Transfer)
-        self.assertEqual((saved.transfer_id, saved.amount, saved.status), (transfer_id, Decimal("30"), "completed"))
+        self.assertEqual((saved.amount, saved.status), (Decimal("30"), "completed"))
+        self.assertEqual(self.factory.call_count, 1)
         self.assertEqual((self.wallets[1].balance, self.wallets[2].balance), (Decimal("70"), Decimal("30")))
         self.producer.publish_message.assert_not_awaited()
 
@@ -88,13 +91,12 @@ class TransferFundsTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("not saved", context.exception.detail)
 
     async def test_uses_client_transfer_id(self):
-        self.assertEqual(await transfer_funds_service(request("30", "client-1")), "client-1")
-        self.assertEqual(self.session.add.call_args.args[0].transfer_id, "client-1")
+        self.assertEqual((await transfer_funds_service(request("30", "client-1"))).transfer_id, "client-1")
 
     async def test_existing_transfer_id_is_not_applied_again(self):
-        self.session.execute.return_value.scalar_one_or_none.return_value = MagicMock()
+        existing = self.session.execute.return_value.scalar_one_or_none.return_value = MagicMock()
 
-        self.assertEqual(await transfer_funds_service(request("30", "client-1")), "client-1")
+        self.assertIs(await transfer_funds_service(request("30", "client-1")), existing)
         self.session.add.assert_not_called()
         self.assertEqual(self.wallets[1].balance, Decimal("100"))
 
@@ -103,7 +105,8 @@ class TransferFundsTests(unittest.IsolatedAsyncioTestCase):
             "INSERT", {}, Exception('duplicate key value violates unique constraint "ix_transfers_transfer_id"')
         )
 
-        self.assertEqual(await transfer_funds_service(request("30", "client-1")), "client-1")
+        self.assertIs(await transfer_funds_service(request("30", "client-1")),
+                      self.session.execute.return_value.scalar_one.return_value)
         self.session.rollback.assert_awaited_once()
         self.producer.publish_message.assert_not_awaited()
 
