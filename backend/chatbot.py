@@ -81,10 +81,10 @@ TOOLS: list[ChatCompletionToolParam] = [
 
 TOOL_MODELS = {
     "search_transfers": SearchArguments,
-    "get_monthly_activity": MonthlyArguments,
-    "prepare_transfer_draft": DraftArguments,
-    "get_application_help": HelpArguments,
-    "explain_flagged_transfer": FraudArguments,
+    "get_monthly_activity": MonthlyArguments, # guide model how to extract month and validate it.
+    "prepare_transfer_draft": DraftArguments, # guide model how to extract recipient and amount.
+    "get_application_help": HelpArguments, # guide model how to extract question and validate it.
+    "explain_flagged_transfer": FraudArguments, # guide model how to extract transfer_id and validate it.
 }
 for name, arguments_model in TOOL_MODELS.items():
     TOOLS.append({
